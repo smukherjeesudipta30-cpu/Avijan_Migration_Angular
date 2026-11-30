@@ -12,6 +12,7 @@ import {
   CourseLookup,
   NextRegistration,
   PagedResult,
+  RegistrationCorrection,
   StudentCreated,
   StudentListItem,
   StudentLookup,
@@ -166,6 +167,20 @@ export class StudentService {
   /* ------------------------------- admission fee, part payment */
 
   /** What a student still owes on their admission fee, with its receipts. */
+  /** Whether this student's registration number can have its branch tag corrected. */
+  registrationCorrection(studentId: number): Observable<RegistrationCorrection> {
+    return this.http
+      .get<ApiResponse<RegistrationCorrection>>(`${this.base}/${studentId}/registration-correction`)
+      .pipe(map(r => r.data));
+  }
+
+  /** Corrects it. `currentId` is the number the office confirmed, so a stale screen is refused. */
+  correctRegistration(studentId: number, currentId: string): Observable<RegistrationCorrection> {
+    return this.http
+      .post<ApiResponse<RegistrationCorrection>>(`${this.base}/${studentId}/registration-correction`, { currentId })
+      .pipe(map(r => r.data));
+  }
+
   admissionDue(studentId: number): Observable<AdmissionDue> {
     return this.http
       .get<ApiResponse<AdmissionDue>>(`${this.base}/${studentId}/admission-due`)

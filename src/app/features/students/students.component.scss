@@ -434,3 +434,24 @@
 :host ::ng-deep .p-multiselect.stu__select {
   width: 100%;
 }
+
+/* "Correct registration number" — shown only while it is safe. */
+.stu__regfix {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  margin: 0.5rem 0 0;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid #f0c36d;
+  border-left-width: 4px;
+  border-radius: var(--app-radius, 8px);
+  background: #fff8e6;
+  color: #5c4200;
+  font-size: 0.85rem;
+}
+.stu__regfix i { color: #b7791f; }
+.stu__regfix span { flex: 1 1 16rem; }
+.stu__regfix--done { border-color: #8bc34a; background: #f1f8e9; color: #2e5016; }
+.stu__regfix--done i { color: #558b2f; }
+.stu__regfix-note { margin: 0.4rem 0 0; font-size: 0.8rem; }

@@ -24,6 +24,7 @@ import { ApiResponse } from '../../core/models/api-response.model';
 import {
   BranchLookup,
   CourseLookup,
+  RegistrationCorrection,
   StudentCreated,
   StudentListItem,
   StudentSaveRequest,
@@ -123,6 +124,15 @@ export class StudentsComponent implements OnDestroy {
   readonly editingId = signal<number | null>(null);
   readonly editingRegistrationId = signal<string | null>(null);
   readonly editingBillNo = signal<string | null>(null);
+
+  /**
+   * Whether the student being edited has a registration number tagged with the
+   * wrong branch that can still be corrected — only before they have any history.
+   */
+  readonly regCorrection = signal<RegistrationCorrection | null>(null);
+  readonly correctingReg = signal(false);
+  /** Set right after a correction, so the office is reminded to reprint the receipt. */
+  readonly regCorrectedFor = signal<number | null>(null);
   readonly nextRegistrationId = signal<string>('—');
   readonly nextBillNo = signal<string>('—');
 
@@ -487,6 +497,9 @@ export class StudentsComponent implements OnDestroy {
           this.clearEditingPhoto();
         } else {
           this.resetForm();
+          // A branch just changed on a student with no history yet: offer to
+          // correct the number too. Not done on its own - see loadRegCorrection.
+          if (id !== null) this.loadRegCorrection(id, true);
         }
 
         this.refreshNextRegistration();
@@ -519,6 +532,8 @@ export class StudentsComponent implements OnDestroy {
     this.loginEdited.set(true);
     this.editingRegistrationId.set(student.registrationId ?? null);
     this.editingBillNo.set(student.billNo ?? null);
+    this.regCorrectedFor.set(null);
+    this.loadRegCorrection(student.id, false);
 
     const count = student.teacherCount && student.teacherCount >= 1 && student.teacherCount <= 3
       ? student.teacherCount
@@ -594,6 +609,7 @@ export class StudentsComponent implements OnDestroy {
     this.loginEdited.set(false);
     this.editingRegistrationId.set(null);
     this.editingBillNo.set(null);
+    this.regCorrection.set(null);
     this.clearEditingPhoto();
     this.photoError.set(null);
   }
@@ -699,6 +715,71 @@ export class StudentsComponent implements OnDestroy {
         }
       });
     }
+  }
+
+  /**
+   * Asks the server whether the registration number's branch tag can be
+   * corrected. Never automatic: a branch change is either a slip at admission
+   * (the number should follow) or a transfer (it must not), and only a student
+   * with no history yet is safe to rename. With `offer`, a correctable number
+   * is put to the office straight after saving.
+   */
+  loadRegCorrection(studentId: number, offer: boolean): void {
+    this.regCorrection.set(null);
+    this.students.registrationCorrection(studentId).subscribe({
+      next: check => {
+        if (!offer) {
+          if (this.editingId() === studentId) this.regCorrection.set(check);
+          return;
+        }
+        if (check.canCorrect) this.confirmRegCorrection(check);
+      },
+      error: () => undefined
+    });
+  }
+
+  confirmRegCorrection(check: RegistrationCorrection | null = this.regCorrection()): void {
+    if (!check?.canCorrect || !check.currentId || !check.correctedId) return;
+
+    const also = check.willUpdate.length ? ` Also updated: ${check.willUpdate.join(', ')}.` : '';
+
+    this.confirm.confirm({
+      header: 'Correct registration number?',
+      icon: 'pi pi-exclamation-triangle',
+      message:
+        `${check.currentId} will become ${check.correctedId} (branch ${check.branch}). ` +
+        `The number itself stays the same; only the branch tag changes.${also} ` +
+        'The printed admission receipt shows the old number, so reprint it and give the new copy.',
+      acceptLabel: 'Correct it',
+      rejectLabel: 'Leave as it is',
+      accept: () => this.applyRegCorrection(check)
+    });
+  }
+
+  private applyRegCorrection(check: RegistrationCorrection): void {
+    this.correctingReg.set(true);
+    this.students.correctRegistration(check.studentId, check.currentId!).subscribe({
+      next: done => {
+        this.correctingReg.set(false);
+        this.regCorrection.set(done);
+        this.regCorrectedFor.set(check.studentId);
+        if (this.editingId() === check.studentId) this.editingRegistrationId.set(done.currentId ?? null);
+        this.messages.add({
+          severity: 'success',
+          summary: 'Registration number corrected',
+          detail: `${check.currentId} is now ${done.currentId}. Reprint the admission receipt.`,
+          life: 9000
+        });
+        this.load();
+      },
+      error: () => this.correctingReg.set(false)
+    });
+  }
+
+  /** Reprints the admission receipt for the student just corrected. */
+  reprintCorrectedReceipt(): void {
+    const id = this.regCorrectedFor();
+    if (id !== null) this.printReceipt({ id } as StudentListItem);
   }
 
   printReceipt(student: StudentListItem): void {

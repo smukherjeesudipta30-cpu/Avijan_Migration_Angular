@@ -57,6 +57,30 @@
           {{ editingRegistrationId() }} · Bill {{ editingBillNo() }}
           <span class="stu__locked">(registration id and bill number cannot be changed)</span>
         </p>
+        @if (regCorrection(); as rc) {
+          @if (rc.canCorrect) {
+            <div class="stu__regfix" role="note">
+              <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
+              <span>The number is tagged for a different branch. It can become
+                <strong>{{ rc.correctedId }}</strong> ({{ rc.branch }}), as nothing has been recorded under it yet.</span>
+              <p-button label="Correct registration number" icon="pi pi-pencil" size="small"
+                [loading]="correctingReg()" (onClick)="confirmRegCorrection()" />
+            </div>
+          } @else if (rc.correctedId && rc.blockers.length) {
+            <p class="stu__regfix-note app-muted">
+              Branch tag differs from {{ rc.branch }}, but the number stays: it already has
+              {{ rc.blockers.join(', ') }}. Reports use the Branch field, so this student counts at {{ rc.branch }}.
+            </p>
+          }
+        }
+        @if (regCorrectedFor() === editingId()) {
+          <div class="stu__regfix stu__regfix--done" role="status">
+            <i class="pi pi-check-circle" aria-hidden="true"></i>
+            <span>Number corrected. The printed receipt still shows the old number.</span>
+            <p-button label="Reprint admission receipt" icon="pi pi-print" size="small" severity="secondary"
+              (onClick)="reprintCorrectedReceipt()" />
+          </div>
+        }
       } @else {
         <p class="app-muted">A registration id and bill number are issued automatically on save.</p>
       }

@@ -195,3 +195,20 @@ export interface AdmissionDueCollectRequest {
 
 /** 'None' = a direct / walk-in admission: deliberately unreferred, nobody credited. */
 export type ReferrerType = 'Teacher' | 'Receptionist' | 'None';
+
+/**
+ * Whether the branch tag in a registration number can be corrected after a wrong
+ * branch was picked at admission. Offered only while the student has no history
+ * (marks, exams, monthly fees, certificates) — a student with history is a
+ * transfer and keeps their number.
+ */
+export interface RegistrationCorrection {
+  studentId: number;
+  currentId?: string | null;
+  correctedId?: string | null;
+  branch?: string | null;
+  canCorrect: boolean;
+  reason?: string | null;
+  blockers: string[];
+  willUpdate: string[];
+}
