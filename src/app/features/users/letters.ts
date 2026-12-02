@@ -58,27 +58,42 @@ function escapeHtml(value?: string | null): string {
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] ?? c);
 }
 
+/*
+ * Printed on the institute's letterhead, so the letter is one exact A4 sheet
+ * whose text sits in the middle of the page: the top and bottom are kept clear
+ * for the printed header and footer, and whatever is left over is shared
+ * equally above and below the text.
+ */
 const LETTER_CSS = `
-  @page { size: A4; margin: 18mm; }
-  body { font-family: 'Segoe UI', Arial, sans-serif; color: #1f2430; line-height: 1.65; margin: 0; }
-  .sheet { max-width: 720px; margin: 0 auto; padding: 32px; }
-  .date { text-align: right; font-size: 13px; color: #4b5563; margin-bottom: 28px; }
-  h3 { text-align: center; text-decoration: underline; margin: 0 0 26px; font-size: 17px; letter-spacing: 0.02em; }
-  p { font-size: 14px; margin: 0 0 14px; }
-  table { width: 100%; border-collapse: collapse; margin: 20px 0 28px; font-size: 13px; }
-  th, td { border: 1px solid #000; padding: 8px; text-align: left; }
+  @page { size: A4; margin: 0; }
+  html, body { margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', Arial, sans-serif; color: #1f2430; line-height: 1.6; background: #e5e7eb; }
+  .sheet {
+    box-sizing: border-box; width: 210mm; height: 297mm; margin: 16px auto; overflow: hidden;
+    padding: 45mm 22mm; background: #fff; box-shadow: 0 2px 10px rgba(0, 0, 0, .15);
+    display: flex; flex-direction: column; justify-content: center;
+  }
+  .date { text-align: right; font-size: 13px; color: #4b5563; margin-bottom: 18px; }
+  h3 { text-align: center; text-decoration: underline; margin: 0 0 18px; font-size: 17px; letter-spacing: 0.02em; }
+  p { font-size: 14px; margin: 0 0 12px; }
+  table { width: 100%; border-collapse: collapse; margin: 14px 0 18px; font-size: 13px; }
+  th, td { border: 1px solid #000; padding: 6px 8px; text-align: left; }
   thead th { background: #f3f4f6; }
   tfoot th { background: #f3f4f6; }
   .num { text-align: right; }
-  .signature { text-align: right; margin-top: 56px; font-size: 14px; }
-  .signature .space { height: 56px; }
+  .signature { text-align: right; margin-top: 30px; font-size: 14px; }
+  .signature .space { height: 50px; }
   .signature p { margin: 0; }
-  .toolbar { text-align: center; margin: 24px 0 0; }
+  .toolbar { text-align: center; margin: 0 0 24px; }
   .toolbar button {
     font: inherit; padding: 8px 18px; border-radius: 8px; border: 1px solid #6d28d9;
     background: #6d28d9; color: #fff; cursor: pointer;
   }
-  @media print { .toolbar { display: none; } .sheet { padding: 0; } }
+  @media print {
+    body { background: none; }
+    .sheet { margin: 0; box-shadow: none; }
+    .toolbar { display: none; }
+  }
 `;
 
 /** A letter, ready either to print or to save as a PDF. */
@@ -96,16 +111,18 @@ export function prefersPdf(): boolean {
 }
 
 function letterDocument(letter: Letter, forPdf: boolean): string {
-  // In the PDF the sheet carries the page margins itself (about 18 mm).
-  const pdfCss = forPdf ? '.sheet{max-width:none;padding:68px 68px 56px;}' : '';
+  // The PDF is drawn 794 px wide (A4 at 96 dpi), so the sheet is exactly one
+  // A4 page there too, with nothing around it.
+  const pdfCss = forPdf ? 'body{background:#fff}.sheet{width:794px;height:1123px;margin:0;box-shadow:none}' : '';
+  // Outside the sheet, so it never shifts the letter off the middle of the page.
   const toolbar = forPdf ? '' : '<div class="toolbar"><button onclick="window.print()">Print / Save as PDF</button></div>';
   return `<!doctype html>
 <html><head><meta charset="utf-8"><title>${escapeHtml(letter.title)}</title><style>${LETTER_CSS}${pdfCss}</style></head>
 <body>
   <div class="sheet">
     ${letter.body}
-    ${toolbar}
   </div>
+  ${toolbar}
 </body></html>`;
 }
 
