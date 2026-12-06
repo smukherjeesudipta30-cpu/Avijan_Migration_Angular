@@ -63,6 +63,11 @@ export class PreSchoolStudentService {
     return this.http.get<ApiResponse<PreSchoolPendingReport>>(`${this.base}/reports/pending-fees`, { params }).pipe(map(r => r.data));
   }
 
+  /** Corrects a saved receipt's admission fee and other charges; money received stays as recorded. */
+  correctReceipt(id: number, body: { admissionAmount: number | null; charges: { head: string; amount: number; note?: string | null }[] }): Observable<PreSchoolReceipt> {
+    return this.http.put<ApiResponse<PreSchoolReceipt>>(`${this.base}/receipts/${id}/charges`, body).pipe(map(r => r.data));
+  }
+
   /** Deletes a receipt entered by mistake (the PreSchool admin is alerted). */
   deleteReceipt(id: number): Observable<boolean> {
     return this.http.delete<ApiResponse<boolean>>(`${this.base}/receipts/${id}`).pipe(map(r => r.data));

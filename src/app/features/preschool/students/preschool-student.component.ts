@@ -77,6 +77,59 @@ function addMonths(iso: string, n: number): string {
     }
 
     <div class="psd" [class.psd--new]="isNew()">
+      @if (!isNew() && fixing(); as fx) {
+        <section class="app-card psd-fix">
+          <div class="psd-fee-head">
+            <h2>Charges on {{ fx.receiptCode }}</h2>
+            <span>received {{ fx.receivedOn | date: 'd MMM y' }}</span>
+          </div>
+          <p class="app-muted psd-fix-lede">What this receipt charged, ready to correct. Money already received stays exactly as recorded;
+            the total and balance follow the corrected amounts.</p>
+          <label class="psd-fix-adm">Admission fee (₹)
+            <input pInputText type="number" min="0" step="1" [(ngModel)]="fixAdmission" placeholder="0" /></label>
+          @for (part of [1, 2]; track part) {
+            <p class="psd-part">Part {{ part === 1 ? 'I' : 'II' }}</p>
+            <div class="psd-charge-grid">
+              @for (h of chargeHeads; track h.head) {
+                @if (h.part === part) {
+                  <label class="psd-charge" [class.psd-charge--on]="(fixCharges[h.head].amount ?? 0) > 0">
+                    <span>{{ h.label }}@if (rateOf(h.head); as rate) { <small>usual {{ money(rate) }}</small> }</span>
+                    <input pInputText type="number" min="0" step="1" [(ngModel)]="fixCharges[h.head].amount" placeholder="0" /></label>
+                  @if (h.head === 'LateFee' || h.head === 'Others') {
+                    <label>{{ h.head === 'LateFee' ? 'Late fee / other' : 'Other' }} — what for
+                      <input pInputText [(ngModel)]="fixCharges[h.head].note" maxlength="60" /></label>
+                  }
+                }
+              }
+            </div>
+          }
+          <div class="psd-fix-sum">
+            @if (fixMonths() > 0) { <span>Months on this receipt <strong>{{ money(fixMonths()) }}</strong></span> }
+            <span>Fees <strong>{{ money(fixGross()) }}</strong></span>
+            @if (fixPercent() > 0) { <span>Less {{ fixPercent() }}% <strong>{{ money(fixDiscount()) }}</strong></span> }
+            @if (fixOffer() > 0) { <span>Less offer <strong>{{ money(fixOffer()) }}</strong></span> }
+            <span>Total <strong>{{ money(fixTotal()) }}</strong></span>
+            <span>Paid <strong>{{ money(fixPaid()) }}</strong></span>
+            <span>Balance <strong [class.psd-bal]="fixBalance() > 0">{{ money(fixBalance()) }}</strong></span>
+          </div>
+          <table class="psd-inst-plan" aria-label="Instalment break-up">
+            <thead><tr><th>Instalment</th><th>Date</th><th>Amount</th><th>Status</th></tr></thead>
+            <tbody>
+              @for (p of fixPlan(); track p.no) {
+                <tr [class.psd-inst-now]="p.paid"><td>{{ p.no }}</td><td>{{ p.paidOn ? (p.paidOn | date: 'd MMM y') : '—' }}</td>
+                  <td>{{ money(p.amount) }}</td><td>{{ p.paid ? 'Paid · ' + p.mode : 'Due' }}</td></tr>
+              }
+            </tbody>
+          </table>
+          @if (fixTotal() < fixPaid()) {
+            <p class="psd-warn">The corrected total is less than the {{ money(fixPaid()) }} already paid.</p>
+          }
+          <div class="psd-fix-actions">
+            <p-button label="Save correction" icon="pi pi-check" [loading]="savingFix()" [disabled]="fixTotal() < fixPaid()" (onClick)="saveFix(fx)" />
+            <p-button label="Close" severity="secondary" [outlined]="true" (onClick)="fixing.set(null)" />
+          </div>
+        </section>
+      }
       @if (!isNew() && student(); as s) {
         <section class="app-card psd-fees">
           <div class="psd-fee-head">
@@ -324,6 +377,9 @@ function addMonths(iso: string, n: number): string {
                 @if (!r.isCancelled && (r.balance ?? 0) > 0) { <small class="psd-bal">Balance {{ money(r.balance ?? 0) }}</small> }
                 @else if ((r.payments?.length ?? 0) > 1) { <small class="psd-paidup">Paid in {{ r.payments?.length }} parts</small> }</span>
               <span class="psd-receipt-actions">
+                @if (!r.isCancelled) {
+                  <p-button icon="pi pi-pencil" [text]="true" [rounded]="true" ariaLabel="Correct this receipt's charges" (onClick)="openFix(r.id)" />
+                }
                 <p-button icon="pi pi-print" [text]="true" [rounded]="true" ariaLabel="Print receipt (parent and office copy)" (onClick)="print(r.id)" />
                 <p-button icon="pi pi-file-pdf" [text]="true" [rounded]="true" ariaLabel="Download the parent copy as PDF"
                   [loading]="downloading() === r.id" (onClick)="downloadParentCopy(r.id)" />
@@ -439,6 +495,11 @@ function addMonths(iso: string, n: number): string {
     .psd-month-amts label { display: flex; flex-direction: column; gap: 0.2rem; font-size: 0.78rem; font-weight: 700; }
     .psd-month-amts input { width: 6.5rem; }
     .psd-month-amts small { color: #9a5b00; font-size: 0.7rem; }
+    .psd-fix { border: 2px solid #ffd6e2; }
+    .psd-fix-lede { margin: 0 0 0.75rem; font-size: 0.85rem; }
+    .psd-fix-adm { display: flex; flex-direction: column; gap: 0.3rem; max-width: 14rem; font-weight: 700; font-size: 0.85rem; margin-bottom: 0.5rem; }
+    .psd-fix-sum { display: flex; flex-wrap: wrap; gap: 0.4rem 1.2rem; margin: 0.9rem 0 0.5rem; font-size: 0.9rem; }
+    .psd-fix-actions { display: flex; gap: 0.6rem; flex-wrap: wrap; margin-top: 0.8rem; }
     .psd-inst-count { padding: 0.35rem 0.5rem; border: 1px solid var(--app-border); border-radius: 8px; font: inherit; }
     .psd-inst-plan { width: 100%; max-width: 26rem; border-collapse: collapse; font-size: 0.85rem; margin: 0.3rem 0; }
     .psd-inst-plan th, .psd-inst-plan td { border: 1px solid var(--app-border); padding: 0.3rem 0.55rem; text-align: right; }
@@ -811,6 +872,116 @@ export class PreSchoolStudentComponent implements OnInit {
       // Admission not collected yet: open with the class's package already filled in (every box editable).
       this.autoFillFor = !s.admissionPaid && s.status === 'Active' ? s.id : null;
       this.tryAutoFill();
+      // Already admitted: open the admission receipt's charges, filled in and ready to correct.
+      const admissionReceipt = s.admissionPaid ? s.receipts.find(r => !r.isCancelled && r.summary.startsWith('Admission')) : null;
+      if (admissionReceipt) this.openFix(admissionReceipt.id); else this.fixing.set(null);
+    });
+  }
+
+  /* ------------------------------------------- correcting a saved receipt */
+
+  /** The saved receipt being corrected, with its charges filled into the boxes. */
+  readonly fixing = signal<PreSchoolReceipt | null>(null);
+  readonly savingFix = signal(false);
+  fixAdmission: number | null = null;
+  fixCharges = blankCharges();
+
+  /** Loads a saved receipt's admission fee and other charges into the correction boxes. */
+  openFix(receiptId: number): void {
+    this.students.receipt(receiptId).subscribe(r => {
+      const charges = blankCharges();
+      for (const l of r.lines) {
+        if (l.kind === 'Charge' && l.chargeHead && l.chargeHead in charges) {
+          const label = PRESCHOOL_CHARGE_HEADS.find(h => h.head === l.chargeHead)?.label ?? '';
+          const note = l.description.includes(' — ') ? l.description.split(' — ').slice(1).join(' — ') : '';
+          charges[l.chargeHead].amount = (charges[l.chargeHead].amount ?? 0) + l.amount;
+          if (note && !label.includes(note)) charges[l.chargeHead].note = note;
+        }
+      }
+      this.fixCharges = charges;
+      this.fixAdmission = r.lines.filter(l => l.kind === 'Admission').reduce((t, l) => t + l.amount, 0) || null;
+      this.fixing.set(r);
+    });
+  }
+
+  fixMonths(): number {
+    return (this.fixing()?.lines ?? []).filter(l => l.kind === 'Monthly').reduce((t, l) => t + l.amount, 0);
+  }
+
+  /** The percent of a "Discount (20%)" line, worked out again on the corrected amount. */
+  fixPercent(): number {
+    const line = (this.fixing()?.lines ?? []).find(l => l.kind === 'Discount' && (l.chargeHead as string | null | undefined) === 'Discount');
+    const m = line?.description.match(/\(([\d.]+)%\)/);
+    return m ? Number(m[1]) : 0;
+  }
+
+  fixOffer(): number {
+    return -(this.fixing()?.lines ?? []).filter(l => l.kind === 'Discount' && (l.chargeHead as string | null | undefined) !== 'Discount').reduce((t, l) => t + l.amount, 0);
+  }
+
+  fixGross(): number {
+    const charges = PRESCHOOL_CHARGE_HEADS.reduce((t, h) => t + (Number(this.fixCharges[h.head].amount) || 0), 0);
+    return (Number(this.fixAdmission) || 0) + this.fixMonths() + charges;
+  }
+
+  fixDiscount(): number {
+    return Math.round(this.fixGross() * this.fixPercent() / 100);
+  }
+
+  fixTotal(): number {
+    return this.fixGross() - this.fixDiscount() - this.fixOffer();
+  }
+
+  fixPaid(): number {
+    return (this.fixing()?.payments ?? []).reduce((t, p) => t + p.amount, 0);
+  }
+
+  fixBalance(): number {
+    return Math.max(0, this.fixTotal() - this.fixPaid());
+  }
+
+  /**
+   * The instalment break-up: what has been paid (as recorded), then the balance shared
+   * equally over the instalments still allowed, in whole rupees.
+   */
+  fixPlan(): { no: number; paidOn: string | null; amount: number; mode: string; paid: boolean }[] {
+    const payments = [...(this.fixing()?.payments ?? [])].sort((a, b) => a.instalmentNo - b.instalmentNo);
+    const plan: { no: number; paidOn: string | null; amount: number; mode: string; paid: boolean }[] =
+      payments.map(p => ({ no: p.instalmentNo, paidOn: p.paidOn, amount: p.amount, mode: p.mode as string, paid: true }));
+    const left = this.fixBalance();
+    const slots = Math.max(1, PRESCHOOL_MAX_INSTALMENTS - payments.length);
+    if (left > 0) {
+      const each = Math.floor(left / slots);
+      let remaining = left;
+      for (let i = 1; i <= slots; i++) {
+        const amount = i === slots ? remaining : each;
+        remaining -= amount;
+        plan.push({ no: payments.length + i, paidOn: null, amount, mode: '', paid: false });
+      }
+    }
+    return plan;
+  }
+
+  saveFix(r: PreSchoolReceipt): void {
+    if (this.fixTotal() < this.fixPaid()) return this.warn(`The corrected total is less than the ${this.money(this.fixPaid())} already paid.`);
+    if (PRESCHOOL_CHARGE_HEADS.some(h => (Number(this.fixCharges[h.head].amount) || 0) < 0) || (Number(this.fixAdmission) || 0) < 0)
+      return this.warn('An amount cannot be negative.');
+    if (!confirm(`Correct ${r.receiptCode}? Total ${this.money(r.total)} becomes ${this.money(this.fixTotal())}; ` +
+      `balance ${this.money(this.fixBalance())}. Money already received stays as recorded. The PreSchool admin is told about the correction.`)) return;
+    this.savingFix.set(true);
+    this.students.correctReceipt(r.id, {
+      admissionAmount: Number(this.fixAdmission) || 0,
+      charges: PRESCHOOL_CHARGE_HEADS
+        .filter(h => (Number(this.fixCharges[h.head].amount) || 0) > 0)
+        .map(h => ({ head: h.head, amount: Number(this.fixCharges[h.head].amount), note: this.fixCharges[h.head].note.trim() || null }))
+    }).subscribe({
+      next: saved => {
+        this.savingFix.set(false);
+        this.done(`${saved.receiptCode} corrected · total ${this.money(saved.total)} · balance ${this.money(saved.balance ?? 0)}`);
+        const s = this.student();
+        if (s) this.load(s.id);
+      },
+      error: () => this.savingFix.set(false)
     });
   }
 
