@@ -199,6 +199,8 @@ export interface PreSchoolStudentDetail extends PreSchoolStudentSave {
   months: PreSchoolMonth[];
   receipts: PreSchoolReceiptSummary[];
   referredByName?: string | null;
+  /** The first month this child is charged for: the joining month, or the session start if later. */
+  firstFeeMonth?: string | null;
 }
 
 export interface PreSchoolCollect {

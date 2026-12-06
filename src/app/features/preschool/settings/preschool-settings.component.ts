@@ -51,6 +51,12 @@ interface BandDraft {
             <label>Receipt number prefix
               <input pInputText [(ngModel)]="f.receiptPrefix" maxlength="10" />
               <small class="app-muted">Receipts read {{ (f.receiptPrefix || 'APS').toUpperCase() }}/0001, /0002 …</small></label>
+            <label>Monthly fees start from
+              <input pInputText type="month" [ngModel]="(f.feesStartMonth || '').slice(0, 7)"
+                (ngModelChange)="f.feesStartMonth = $event ? $event + '-01' : null" />
+              <small class="app-muted">The session's first month. A child who joined earlier is charged from this month,
+                so earlier months never show as overdue. A child joining later is charged from their joining month.
+                Leave empty to charge everyone from their joining month.</small></label>
             <label>Reference fee (%)
               <input pInputText type="number" min="0" max="50" step="0.5" [(ngModel)]="f.referralPercent" />
               <small class="app-muted">The share of each admission payment earned by the teacher or receptionist who referred the child,
@@ -183,7 +189,8 @@ export class PreSchoolSettingsComponent implements OnInit {
     if ((latitude === null) !== (longitude === null)) { this.warn('Give both the latitude and the longitude, or neither.'); return; }
     this.preschool.saveSettings({
       ...f, opensOn: f.opensOn || null, latitude, longitude, geofenceMetres: num(f.geofenceMetres) ?? 100,
-      referralPercent: num(f.referralPercent) ?? 5
+      referralPercent: num(f.referralPercent) ?? 5,
+      feesStartMonth: f.feesStartMonth || null, clearFeesStartMonth: !f.feesStartMonth
     }).subscribe({
       next: s => { this.saving.set(false); this.applySettings(s); this.done('Settings saved.'); },
       error: () => this.saving.set(false)

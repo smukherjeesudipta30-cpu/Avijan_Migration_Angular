@@ -186,10 +186,24 @@ function addMonths(iso: string, n: number): string {
           </div>
 
           <div class="psd-inst" [class.psd-inst--on]="byInstalments">
-            <label class="psd-inst-toggle"><input type="checkbox" [(ngModel)]="byInstalments" [disabled]="!canSplit()" />
+            <label class="psd-inst-toggle"><input type="checkbox" [(ngModel)]="byInstalments" (ngModelChange)="$event && !paidNow && splitEvenly()" [disabled]="!canSplit()" />
               Pay in instalments <small>— up to {{ maxInstalments }}; the admission and registration fees only, not monthly fees alone</small></label>
             @if (byInstalments) {
+              <label>Number of instalments
+                <select class="psd-inst-count" [(ngModel)]="instalmentCount" (ngModelChange)="splitEvenly()">
+                  @for (n of instalmentCounts(); track n) { <option [ngValue]="n">{{ n }}</option> }
+                </select></label>
               <label>Paid now — 1st instalment (₹) <input pInputText type="number" min="1" step="1" [(ngModel)]="paidNow" /></label>
+              <table class="psd-inst-plan" aria-label="Instalment break-up">
+                <thead><tr><th>Instalment</th><th>Amount</th><th>Balance after</th></tr></thead>
+                <tbody>
+                  @for (p of instalmentPlan(); track p.no) {
+                    <tr [class.psd-inst-now]="p.no === 1"><td>{{ p.no }}{{ p.no === 1 ? " (now)" : "" }}</td>
+                      <td>{{ money(p.amount) }}</td><td>{{ money(p.balanceAfter) }}</td></tr>
+                  }
+                </tbody>
+                <tfoot><tr><td>Total</td><td>{{ money(total()) }}</td><td></td></tr></tfoot>
+              </table>
               <span class="psd-inst-left">Balance after this: <strong>{{ money(balanceAfter()) }}</strong>
                 <small>The receipt prints with blank rows for the next instalments; enter each one under Receipts when it is paid.</small></span>
             }
@@ -425,6 +439,12 @@ function addMonths(iso: string, n: number): string {
     .psd-month-amts label { display: flex; flex-direction: column; gap: 0.2rem; font-size: 0.78rem; font-weight: 700; }
     .psd-month-amts input { width: 6.5rem; }
     .psd-month-amts small { color: #9a5b00; font-size: 0.7rem; }
+    .psd-inst-count { padding: 0.35rem 0.5rem; border: 1px solid var(--app-border); border-radius: 8px; font: inherit; }
+    .psd-inst-plan { width: 100%; max-width: 26rem; border-collapse: collapse; font-size: 0.85rem; margin: 0.3rem 0; }
+    .psd-inst-plan th, .psd-inst-plan td { border: 1px solid var(--app-border); padding: 0.3rem 0.55rem; text-align: right; }
+    .psd-inst-plan th:first-child, .psd-inst-plan td:first-child { text-align: left; }
+    .psd-inst-plan thead th, .psd-inst-plan tfoot td { background: var(--app-surface-2, #f6f7f9); font-weight: 700; }
+    .psd-inst-plan .psd-inst-now td { font-weight: 700; }
     .psd-charges { margin-bottom: 1rem; padding: 0.6rem 0.75rem; border: 1px solid var(--app-border); border-radius: 10px; }
     .psd-charges summary { cursor: pointer; font-weight: 700; font-size: 0.9rem; }
     .psd-charges summary strong { float: right; }
@@ -558,7 +578,9 @@ export class PreSchoolStudentComponent implements OnInit {
     if (!s) return [];
     const months = [...s.months];
     const seen = new Set(months.map(m => m.month));
-    let next = months.length ? addMonths(months[months.length - 1].month, 1) : addMonths(this.thisMonth, 0);
+    // With nothing billed yet, start at the child's first fee month (the session start) if that is still ahead.
+    const first = s.firstFeeMonth && s.firstFeeMonth > this.thisMonth ? s.firstFeeMonth : this.thisMonth;
+    let next = months.length ? addMonths(months[months.length - 1].month, 1) : first;
     for (let i = 0; i < 3; i++, next = addMonths(next, 1)) {
       if (s.status === 'Active' && !seen.has(next)) months.push({ month: next, isPaid: false, amount: s.monthlyFee });
     }
@@ -601,6 +623,42 @@ export class PreSchoolStudentComponent implements OnInit {
 
   balanceAfter(): number {
     return Math.max(0, this.total() - (Number(this.paidNow) || 0));
+  }
+
+  /** How many parts the receipt is planned in: 2 up to the most allowed. */
+  instalmentCount = 2;
+  instalmentCounts(): number[] {
+    return Array.from({ length: PRESCHOOL_MAX_INSTALMENTS - 1 }, (_, i) => i + 2);
+  }
+
+  /** Splits the total into equal whole-rupee parts; the 1st takes any odd rupees. */
+  splitEvenly(): void {
+    const total = this.total();
+    const n = Math.min(PRESCHOOL_MAX_INSTALMENTS, Math.max(2, this.instalmentCount));
+    if (total <= 0) return;
+    const each = Math.floor(total / n);
+    this.paidNow = total - each * (n - 1);
+  }
+
+  /**
+   * The instalment break-up: the 1st (paid now) as entered, then what is left shared
+   * equally over the rest. A plan to show the parent; each later instalment is
+   * received under Receipts when it is paid.
+   */
+  instalmentPlan(): { no: number; amount: number; balanceAfter: number }[] {
+    const total = this.total();
+    const n = Math.min(PRESCHOOL_MAX_INSTALMENTS, Math.max(2, this.instalmentCount));
+    const first = Math.min(total, Math.max(0, Number(this.paidNow) || 0));
+    const rest = total - first;
+    const each = Math.floor(rest / (n - 1));
+    const plan: { no: number; amount: number; balanceAfter: number }[] = [{ no: 1, amount: first, balanceAfter: rest }];
+    let left = rest;
+    for (let i = 2; i <= n; i++) {
+      const amount = i === n ? left : each;
+      left -= amount;
+      plan.push({ no: i, amount, balanceAfter: left });
+    }
+    return plan;
   }
 
   printsInOthers(head: string): boolean {
@@ -673,7 +731,8 @@ export class PreSchoolStudentComponent implements OnInit {
   /** The percentage off the whole receipt, rounded to the paisa as the server does. */
   discountAmount(): number {
     const pct = Math.min(100, Math.max(0, Number(this.discountPercent) || 0));
-    return Math.round(this.gross() * pct) / 100;
+    // Whole rupees, the same as the server, so totals and instalments carry no paise.
+    return Math.round(this.gross() * pct / 100);
   }
 
   offerAmount(): number {
@@ -689,6 +748,7 @@ export class PreSchoolStudentComponent implements OnInit {
     this.preschool.overview().subscribe(o => {
       this.classes.set(o.classes);
       this.referralPercent.set(o.settings.referralPercent ?? 5);
+      this.tryAutoFill();
     });
     this.students.referrers().subscribe(r => this.referrers.set(r));
     const id = Number(this.route.snapshot.paramMap.get('id'));
@@ -747,7 +807,27 @@ export class PreSchoolStudentComponent implements OnInit {
       this.takeAdmission = !s.admissionPaid && s.admissionFee > 0;
       this.admissionAmount = s.admissionFee || null;
       this.picked.set(new Set());
+      this.charges = blankCharges();
+      // Admission not collected yet: open with the class's package already filled in (every box editable).
+      this.autoFillFor = !s.admissionPaid && s.status === 'Active' ? s.id : null;
+      this.tryAutoFill();
     });
+  }
+
+  /** The child waiting for the admission package to be filled in, once the class rates have loaded. */
+  private autoFillFor: number | null = null;
+
+  /**
+   * Fills the Collect fees box with the admission package (admission fee, first month,
+   * every usual charge of the class) for a child whose admission is not collected yet.
+   * Runs once both the child and the class rates are loaded; nothing is saved until
+   * Collect is pressed, and a child already admitted gets nothing filled in.
+   */
+  private tryAutoFill(): void {
+    const s = this.student();
+    if (!s || this.autoFillFor !== s.id || !this.classes().length) return;
+    this.autoFillFor = null;
+    if (this.hasRates() || s.admissionFee > 0) this.fillPackage(s);
   }
 
   toggle(month: string): void {

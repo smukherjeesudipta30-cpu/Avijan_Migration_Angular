@@ -62,6 +62,8 @@ export interface PreSchoolSettings {
   geofenceMetres?: number;
   /** The referring teacher's or receptionist's share of each admission payment, in percent. */
   referralPercent?: number;
+  /** "yyyy-MM-01": monthly fees are charged from this month (the session start) or the joining month, whichever is later. */
+  feesStartMonth?: string | null;
   modifiedBy: string | null;
   modifiedOn: string | null;
 }
@@ -103,7 +105,10 @@ export interface PreSchoolGradeBandSave {
   remark: string | null;
 }
 
-export type PreSchoolSettingsSave = Omit<PreSchoolSettings, 'modifiedBy' | 'modifiedOn'>;
+export type PreSchoolSettingsSave = Omit<PreSchoolSettings, 'modifiedBy' | 'modifiedOn'> & {
+  /** True to clear the fees start month, so fees run from each child's joining month. */
+  clearFeesStartMonth?: boolean;
+};
 
 /** "2 yrs 6 mths" from months, for showing a class's age range. */
 export function ageLabel(months: number | null | undefined): string {

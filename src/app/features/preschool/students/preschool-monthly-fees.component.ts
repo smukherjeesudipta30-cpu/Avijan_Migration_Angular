@@ -271,7 +271,10 @@ export class PreSchoolMonthlyFeesComponent implements OnInit {
             this.finding.set(false);
             const unpaid = s.months.filter(m => !m.isPaid).map(m => m.month);
             const ahead: string[] = [];
-            const last = s.months.length ? s.months[s.months.length - 1].month : this.today.slice(0, 8) + '01';
+            // Nothing billed yet: the months ahead start at the child's first fee month (the session start).
+            const thisMonth = this.today.slice(0, 8) + '01';
+            const last = s.months.length ? s.months[s.months.length - 1].month
+              : s.firstFeeMonth && s.firstFeeMonth > thisMonth ? addMonths(s.firstFeeMonth, -1) : thisMonth;
             if (s.status === 'Active') for (let i = 1; i <= 3; i++) ahead.push(addMonths(last, i));
             const row: PreSchoolPendingRow = {
               studentId: s.id, admissionCode: s.admissionCode, childName: s.childName, className: s.className,
