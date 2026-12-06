@@ -33,10 +33,9 @@ import { PreSchoolStudentService } from '../../../core/services/preschool-studen
         @for (c of classes(); track c.id) { <option [ngValue]="c.id">{{ c.name }}</option> }
       </select>
       <select [(ngModel)]="status" (ngModelChange)="load()">
-        <option value="Active">Studying now</option>
-        <option value="Completed">Completed</option>
-        <option value="Left">Left</option>
-        <option value="">Everyone</option>
+        <option value="Active">Active</option>
+        <option value="Inactive">Inactive</option>
+        <option value="">All</option>
       </select>
       <p-button label="Search" icon="pi pi-search" (onClick)="load()" />
     </div>

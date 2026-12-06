@@ -1,6 +1,6 @@
 /** Avijan PreSchool children, fees and receipts, as PreSchoolStudentsController returns them. Dates are "yyyy-MM-dd". */
 
-export type PreSchoolStatus = 'Active' | 'Completed' | 'Left';
+export type PreSchoolStatus = 'Active' | 'Completed' | 'Left' | 'Inactive';
 export type PreSchoolPayMode = 'Cash' | 'Bank' | 'UPI' | 'Paytm' | 'Cheque' | 'DD';
 
 /** The ways a parent can pay, in the order offered. Bank: a transfer or deposit into the school's account. */

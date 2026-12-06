@@ -71,7 +71,17 @@ function addMonths(iso: string, n: number): string {
           <span class="app-eyebrow">{{ s.admissionCode }} · {{ s.className }}</span>
           <h1>{{ s.childName }}</h1>
           <p class="app-muted">{{ s.parentName }} · <a [href]="'tel:' + s.phone">{{ s.phone }}</a> · joined {{ s.joinedOn | date: 'd MMM y' }}
-            @if (s.status !== 'Active') { · <strong>{{ s.status }}</strong> }</p>
+            @if (s.status !== 'Active') { · <strong>{{ s.status }}</strong>@if (s.endedOn) { from {{ s.endedOn | date: 'd MMM y' }} } }</p>
+        </div>
+        <div class="psd-status-actions">
+          @if (s.status === 'Active') {
+            <label class="psd-status-on">Inactive from <input pInputText type="date" [(ngModel)]="inactiveOn" [min]="s.joinedOn" /></label>
+            <p-button label="Mark inactive" icon="pi pi-pause-circle" severity="warn" [outlined]="true" [loading]="settingStatus()"
+              (onClick)="markStatus(s, 'Inactive')" />
+          } @else {
+            <p-button label="Mark active" icon="pi pi-play-circle" severity="success" [loading]="settingStatus()"
+              (onClick)="markStatus(s, 'Active')" />
+          }
         </div>
       </div>
     }
@@ -334,10 +344,11 @@ function addMonths(iso: string, n: number): string {
           @if (!isNew()) {
             <label>Status
               <select [(ngModel)]="form.status">
-                <option value="Active">Studying</option><option value="Completed">Completed the class</option><option value="Left">Left</option>
+                <option value="Active">Active (studying)</option><option value="Inactive">Inactive</option>
+                <option value="Completed">Completed the class</option><option value="Left">Left</option>
               </select></label>
             @if (form.status !== 'Active') {
-              <label>Completed / left on * <input pInputText type="date" [(ngModel)]="form.endedOn" /></label>
+              <label>{{ form.status === 'Inactive' ? 'Inactive from' : 'Completed / left on' }} * <input pInputText type="date" [(ngModel)]="form.endedOn" /></label>
             }
           }
           <label class="w2">Notes <textarea pInputText rows="2" [(ngModel)]="form.notes" maxlength="500"></textarea></label>
@@ -532,6 +543,8 @@ function addMonths(iso: string, n: number): string {
     .psd-store small { display: block; color: var(--app-text-muted); font-size: 0.78rem; }
     .psd-store-ok { color: #2b7a2b; font-weight: 700; font-size: 0.85rem; }
     .psd-title { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap; }
+    .psd-status-actions { display: flex; align-items: flex-end; gap: 0.6rem; flex-wrap: wrap; }
+    .psd-status-on { display: flex; flex-direction: column; gap: 0.2rem; font-size: 0.78rem; font-weight: 700; }
     .psd-receipt { display: grid; grid-template-columns: 1fr auto auto; gap: 0.75rem; align-items: center; padding: 0.55rem 0; border-bottom: 1px solid var(--app-border); }
     .psd-receipt small { display: block; color: var(--app-text-muted); font-size: 0.78rem; }
     .psd-receipt--void { opacity: 0.55; }
@@ -875,6 +888,33 @@ export class PreSchoolStudentComponent implements OnInit {
       // Already admitted: open the admission receipt's charges, filled in and ready to correct.
       const admissionReceipt = s.admissionPaid ? s.receipts.find(r => !r.isCancelled && r.summary.startsWith('Admission')) : null;
       if (admissionReceipt) this.openFix(admissionReceipt.id); else this.fixing.set(null);
+    });
+  }
+
+  /* ------------------------------------------------- active / inactive */
+
+  /** The day an Inactive child stops being billed; today unless changed. */
+  inactiveOn = todayIso();
+  readonly settingStatus = signal(false);
+
+  /**
+   * Active or Inactive, by the PreSchool admin or receptionist. Inactive stops the
+   * monthly fee after its date; Active again resumes it. Nothing billed or paid changes.
+   */
+  markStatus(s: PreSchoolStudentDetail, status: 'Active' | 'Inactive'): void {
+    const question = status === 'Inactive'
+      ? `Mark ${s.childName} inactive from ${this.inactiveOn}? Monthly fees stop after that date. Receipts and payments stay as they are.`
+      : `Mark ${s.childName} active again? Monthly fees are charged again from this month.`;
+    if (!confirm(question)) return;
+    this.settingStatus.set(true);
+    this.students.setStatus(s.id, status, status === 'Inactive' ? this.inactiveOn : null).subscribe({
+      next: () => {
+        this.settingStatus.set(false);
+        this.done(status === 'Inactive' ? `${s.childName} marked inactive.` : `${s.childName} marked active.`);
+        this.inactiveOn = todayIso();
+        this.load(s.id);
+      },
+      error: () => this.settingStatus.set(false)
     });
   }
 

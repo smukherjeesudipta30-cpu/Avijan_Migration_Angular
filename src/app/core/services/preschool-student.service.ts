@@ -24,6 +24,12 @@ export class PreSchoolStudentService {
     return this.http.get<ApiResponse<PreSchoolStudentListItem[]>>(`${this.base}/students`, { params }).pipe(map(r => r.data));
   }
 
+  /** Marks a child Active or Inactive (PreSchool admin or receptionist). */
+  setStatus(id: number, status: 'Active' | 'Inactive', on?: string | null): Observable<PreSchoolStudentDetail> {
+    return this.http.put<ApiResponse<PreSchoolStudentDetail>>(`${this.base}/students/${id}/status`, { status, on: on || null })
+      .pipe(map(r => r.data));
+  }
+
   get(id: number): Observable<PreSchoolStudentDetail> {
     return this.http.get<ApiResponse<PreSchoolStudentDetail>>(`${this.base}/students/${id}`).pipe(map(r => r.data));
   }
