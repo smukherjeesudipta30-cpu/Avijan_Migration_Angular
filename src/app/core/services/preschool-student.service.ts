@@ -63,9 +63,11 @@ export class PreSchoolStudentService {
     return this.http.put<ApiResponse<PreSchoolReceipt>>(`${this.base}/receipts/${id}/cancel`, null).pipe(map(r => r.data));
   }
 
-  pending(classId: number | null, minMonths: number): Observable<PreSchoolPendingReport> {
+  /** upTo: count unpaid months up to this month ("yyyy-MM-01"), even one still ahead. */
+  pending(classId: number | null, minMonths: number, upTo?: string | null): Observable<PreSchoolPendingReport> {
     const params: Record<string, string> = { minMonths: String(minMonths) };
     if (classId) params['classId'] = String(classId);
+    if (upTo) params['upTo'] = upTo;
     return this.http.get<ApiResponse<PreSchoolPendingReport>>(`${this.base}/reports/pending-fees`, { params }).pipe(map(r => r.data));
   }
 

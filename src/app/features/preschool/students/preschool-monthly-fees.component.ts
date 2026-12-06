@@ -55,8 +55,9 @@ interface Line {
   template: `
     <div class="app-page-head">
       <span class="app-eyebrow">Avijan PreSchool</span>
-      <h1>Collect monthly fees</h1>
-      <p class="app-muted">Enter the child's registration number, or pick from everyone with months unpaid. Tick the months, choose Cash, Bank or UPI, and collect.</p>
+      <h1>Collect monthly fees — {{ label(forMonth) }}</h1>
+      <p class="app-muted">Fees for <strong>{{ label(forMonth) }}</strong> (and any earlier month still unpaid). Change the month below,
+        enter a child's registration number, or pick from the list. Tick the months, choose Cash, Bank or UPI, and collect.</p>
     </div>
 
     <div class="app-card pmf-reg">
@@ -70,6 +71,8 @@ interface Line {
     </div>
 
     <div class="app-card pmf-bar">
+      <label class="pmf-month-pick">Fees for month
+        <input pInputText type="month" [ngModel]="forMonth.slice(0, 7)" (ngModelChange)="setMonth($event)" /></label>
       <label>Class
         <select [(ngModel)]="classId" (ngModelChange)="load()">
           <option [ngValue]="null">All classes</option>
@@ -84,7 +87,7 @@ interface Line {
     </div>
 
     <div class="pmf-stats">
-      <span><strong>{{ shown().length }}</strong> {{ shown().length === 1 ? 'child' : 'children' }} with months due</span>
+      <span><strong>{{ shown().length }}</strong> {{ shown().length === 1 ? 'child' : 'children' }} with fees due up to {{ label(forMonth) }}</span>
       <span>Ticked now: <strong>{{ money(tickedTotal()) }}</strong></span>
       <span>Collected on this page: <strong>{{ money(collected()) }}</strong></span>
     </div>
@@ -152,7 +155,7 @@ interface Line {
           }
         </div>
       } @empty {
-        @if (loaded()) { <p class="app-muted pmf-empty">No monthly fees are due{{ classId ? ' in this class' : '' }}. 🎉</p> }
+        @if (loaded()) { <p class="app-muted pmf-empty">No monthly fees are due up to {{ label(forMonth) }}{{ classId ? ' in this class' : '' }}. 🎉</p> }
         @else { <p class="app-muted pmf-empty"><i class="pi pi-spin pi-spinner"></i> Loading…</p> }
       }
     </div>
@@ -169,6 +172,7 @@ interface Line {
     .pmf-who a { color: inherit; text-decoration: none; }
     .pmf-who small { display: block; color: var(--app-text-muted); font-size: 0.78rem; }
     .pmf-other { color: #9a5b00 !important; }
+    .pmf-month-pick input { font-weight: 700; }
     .pmf-months { display: flex; flex-wrap: wrap; gap: 0.35rem; }
     .pmf-month { position: relative; padding: 0.3rem 0.6rem; border: 2px solid #e4e6ef; border-radius: 999px; font-size: 0.8rem; font-weight: 700; cursor: pointer; }
     .pmf-month input { position: absolute; opacity: 0; pointer-events: none; }
@@ -241,11 +245,26 @@ export class PreSchoolMonthlyFeesComponent implements OnInit {
   readonly finding = signal(false);
   regNo = '';
 
+  /** The month being collected ("yyyy-MM-01"): this month, or the session's first fee month while it is still ahead. */
+  forMonth = todayIso().slice(0, 8) + '01';
+
   ngOnInit(): void {
-    this.preschool.overview().subscribe(o => {
-      this.classes.set(o.classes);
-      this.prefix.set(o.settings.receiptPrefix || 'APS');
+    this.preschool.overview().subscribe({
+      next: o => {
+        this.classes.set(o.classes);
+        this.prefix.set(o.settings.receiptPrefix || 'APS');
+        const start = o.settings.feesStartMonth?.slice(0, 10);
+        if (start && start > this.forMonth) this.forMonth = start.slice(0, 8) + '01';
+        this.load();
+      },
+      error: () => this.load()
     });
+  }
+
+  /** Picks the month being collected: everyone unpaid up to it is listed, with it ticked. */
+  setMonth(value: string): void {
+    if (!value) return;
+    this.forMonth = value + '-01';
     this.load();
   }
 
@@ -315,7 +334,7 @@ export class PreSchoolMonthlyFeesComponent implements OnInit {
 
   load(): void {
     this.loaded.set(false);
-    this.students.pending(this.classId, 1).subscribe(report => {
+    this.students.pending(this.classId, 1, this.forMonth).subscribe(report => {
       this.lines.set(report.rows
         .filter(r => r.months.length > 0)
         .map(row => ({ row, picked: new Set(row.months), mode: this.defaultMode, reference: '', busy: false, receipt: null, mail: null,
