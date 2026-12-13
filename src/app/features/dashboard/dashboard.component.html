@@ -404,6 +404,7 @@
           @for (enquiry of shownEnquiries(); track enquiry.id) {
             <li class="dash__enquiry">
               <div class="dash__enquiry-head">
+                <span class="dash__enquiry-no">#{{ enquiry.id }}</span>
                 <strong>{{ enquiry.name || 'Someone' }}</strong>
                 <small class="app-muted">{{ enquiry.submittedOn | date: 'd MMM y, h:mm a' }}</small>
               </div>

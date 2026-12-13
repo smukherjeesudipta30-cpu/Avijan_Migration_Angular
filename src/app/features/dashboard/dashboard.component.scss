@@ -505,3 +505,10 @@
 
   a { margin-left: auto; font-weight: 600; color: #b4236b; }
 }
+
+/* Each website enquiry's own number: it counts up in the order they arrive. */
+.dash__enquiry-no {
+  display: inline-block; margin-right: 0.45rem; padding: 0.05rem 0.5rem; border-radius: 999px;
+  background: color-mix(in srgb, var(--app-brand) 12%, transparent); color: var(--app-brand);
+  font-size: 0.78rem; font-weight: 700; font-variant-numeric: tabular-nums;
+}

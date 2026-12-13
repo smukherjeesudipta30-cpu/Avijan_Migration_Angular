@@ -6,7 +6,7 @@ import { InputTextModule } from 'primeng/inputtext';
 import { RouterLink } from '@angular/router';
 
 import { formatMoney } from '../../../core/format/money';
-import { PreSchoolOverview, ageLabel } from '../../../core/models/preschool.model';
+import { PreSchoolEnquiry, PreSchoolOverview, ageLabel } from '../../../core/models/preschool.model';
 import { PreSchoolAlerts } from '../../../core/models/preschool-finance.model';
 import { AuthService } from '../../../core/services/auth.service';
 import { PreSchoolFinanceService } from '../../../core/services/preschool-finance.service';
@@ -61,6 +61,29 @@ const CARD_INKS = ['#b3264f', '#1d5fa8', '#2b7a2b', '#9a5b00'];
         } @empty {
           <p class="app-muted psd__none">No alerts. You are told here when a PreSchool staff member changes their password, or a receipt is deleted.</p>
         }
+      </section>
+    }
+
+    @if (isHead() && enquiries(); as list) {
+      <section class="app-card psd__alerts psd__enq">
+        <div class="psd__alerts-head">
+          <h2><i class="pi pi-inbox" aria-hidden="true"></i> Website enquiries
+            @if (list.length) { <span class="psd__unread">{{ list.length }} new</span> }</h2>
+          <a class="psd__link" routerLink="/preschool/enquiries">Open all enquiries</a>
+        </div>
+        @for (e of list.slice(0, 10); track e.id) {
+          <div class="psd__alert psd__alert--new">
+            <span class="psd__enq-no">#{{ e.id }}</span>
+            <span><strong>{{ e.childName }}</strong>@if (e.classWanted) { · {{ e.classWanted }} }
+              <small>{{ e.createdOn | date: 'd MMM y, h:mm a' }} · {{ e.parentName }} · <a [href]="'tel:' + e.phone">{{ e.phone }}</a>
+                · {{ e.source === 'App' ? 'App' : 'Website' }}</small>
+              @if (e.message) { <small class="psd__enq-msg">{{ e.message }}</small> }</span>
+            <button type="button" class="psd__link" [disabled]="markingEnquiry() === e.id" (click)="calledBack(e)">Called back</button>
+          </div>
+        } @empty {
+          <p class="app-muted psd__none">No new enquiries from the website. Each one shows here, newest first, until it is marked as called back.</p>
+        }
+        @if (list.length > 10) { <p class="app-muted psd__none">Showing the 10 newest of {{ list.length }}.</p> }
       </section>
     }
 
@@ -151,6 +174,8 @@ const CARD_INKS = ['#b3264f', '#1d5fa8', '#2b7a2b', '#9a5b00'];
     .psd__hero-art { display: flex; gap: 0.5rem; font-size: 2.2rem; }
     .psd__error { color: #b42318; }
     .psd__alerts { margin-top: 1rem; padding: 1rem 1.15rem; }
+    .psd__enq-no { flex: none; padding: 0.05rem 0.5rem; border-radius: 999px; background: #fff0f4; color: #b3264f; font-size: 0.78rem; font-weight: 800; }
+    .psd__enq-msg { display: block; margin-top: 0.15rem; color: var(--app-text); font-style: italic; }
     .psd__alerts-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
     .psd__alerts h2 { margin: 0 0 0.5rem; font-size: 1.05rem; display: flex; gap: 0.45rem; align-items: center; }
     .psd__unread { padding: 0.1rem 0.55rem; border-radius: 999px; background: #ff6b8b; color: #fff; font-size: 0.75rem; }
@@ -198,6 +223,10 @@ export class PreSchoolDashboardComponent implements OnInit {
   readonly overview = signal<PreSchoolOverview | null>(null);
   readonly failed = signal(false);
   readonly isHead = computed(() => this.auth.hasAnyRole(['PreSchoolHead']));
+
+  /** New enquiries from the PreSchool website (and app), newest first; the office's own entries are left out. */
+  readonly enquiries = signal<PreSchoolEnquiry[] | null>(null);
+  readonly markingEnquiry = signal<number | null>(null);
   readonly isOffice = computed(() => this.auth.hasAnyRole(['PreSchoolHead', 'PreSchoolFrontDesk']));
   readonly editingEmail = signal(false);
   emailDraft = '';
@@ -230,9 +259,10 @@ export class PreSchoolDashboardComponent implements OnInit {
 
     if (this.isHead()) {
       this.loadAlerts();
+      this.loadEnquiries();
       // Checked again every minute while the dashboard is open, so a password
-      // change shows up (with a toast) without reloading the page.
-      const timer = setInterval(() => this.loadAlerts(true), 60_000);
+      // change or a new website enquiry shows up without reloading the page.
+      const timer = setInterval(() => { this.loadAlerts(true); this.loadEnquiries(true); }, 60_000);
       this.destroyRef.onDestroy(() => clearInterval(timer));
     }
   }
@@ -245,6 +275,31 @@ export class PreSchoolDashboardComponent implements OnInit {
         this.messages.add({ severity: 'info', summary: 'New alert', detail: newest?.title, life: 6000 });
       }
       this.alerts.set(a);
+    });
+  }
+
+  private loadEnquiries(announce = false): void {
+    const before = this.enquiries()?.length ?? 0;
+    this.preschool.enquiries(false).subscribe({
+      next: rows => {
+        const fromSite = rows
+          .filter(e => e.source !== 'Office')
+          .sort((a, b) => b.createdOn.localeCompare(a.createdOn) || b.id - a.id);
+        if (announce && fromSite.length > before) {
+          this.messages.add({ severity: 'info', summary: 'New website enquiry', detail: `${fromSite[0].childName} · ${fromSite[0].phone}`, life: 6000 });
+        }
+        this.enquiries.set(fromSite);
+      },
+      error: () => this.enquiries.set(this.enquiries() ?? [])
+    });
+  }
+
+  /** The parent has been called: off the new list (still on the Enquiries page). */
+  calledBack(e: PreSchoolEnquiry): void {
+    this.markingEnquiry.set(e.id);
+    this.preschool.setEnquiryHandled(e.id, true).subscribe({
+      next: () => { this.markingEnquiry.set(null); this.loadEnquiries(); },
+      error: () => this.markingEnquiry.set(null)
     });
   }
 
