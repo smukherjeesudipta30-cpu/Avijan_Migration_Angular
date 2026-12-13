@@ -296,6 +296,7 @@ export interface TeacherDeduction {
 
 export interface StudentByTeacherRow {
   studentId: number;
+  branch?: string | null;
   registrationId?: string;
   studentName?: string;
   guardianName?: string;
@@ -326,6 +327,8 @@ export interface StudentsByTeacherReport {
   studentCount: number;
   rows: PagedResult<StudentByTeacherRow>;
   generatedOn: string;
+  /** The teacher's students per branch (before the branch filter); "-" is no branch set. */
+  branchCounts?: Record<string, number> | null;
 }
 
 /* -------------------------------------------------------------- statement */

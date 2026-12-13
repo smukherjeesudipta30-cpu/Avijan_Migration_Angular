@@ -16,3 +16,7 @@
   font-weight: 700;
   color: var(--app-brand);
 }
+
+.sbt__branch { min-width: 11rem; padding: 0.55rem 0.7rem; border: 1px solid var(--app-border); border-radius: 8px; font: inherit; background: var(--app-surface, #fff); color: inherit; }
+.sbt__branch-tile { cursor: pointer; text-align: left; font: inherit; color: inherit; border: 1px solid var(--app-border); }
+.sbt__branch-tile--on { border-color: var(--app-brand); box-shadow: 0 0 0 2px color-mix(in srgb, var(--app-brand) 25%, transparent); }

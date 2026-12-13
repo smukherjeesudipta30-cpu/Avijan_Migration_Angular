@@ -44,6 +44,14 @@
       placeholder="Name, registration id or phone" />
   </div>
 
+  <div class="rpt__field">
+    <label for="branch">Branch</label>
+    <select id="branch" class="sbt__branch" [ngModel]="branch()" (ngModelChange)="chooseBranch($event)" [ngModelOptions]="{ standalone: true }">
+      <option value="">All branches{{ report() ? ' (' + branchTotal() + ')' : '' }}</option>
+      @for (b of branches(); track b.value) { <option [value]="b.value">{{ b.label }} ({{ b.count }})</option> }
+    </select>
+  </div>
+
   <div class="rpt__field--check">
     <p-toggleswitch
       inputId="activeOnly"
@@ -70,8 +78,16 @@
     <div class="app-card rpt__tile">
       <span>Students</span>
       <strong>{{ r.studentCount }}</strong>
-      <small class="app-muted">{{ r.teacherName }}</small>
+      <small class="app-muted">{{ r.teacherName }}{{ branch() ? ' · ' + (branch() === '-' ? 'No branch set' : branch()) : '' }}</small>
     </div>
+    @for (b of branches(); track b.value) {
+      <button type="button" class="app-card rpt__tile sbt__branch-tile" [class.sbt__branch-tile--on]="branch() === b.value"
+        (click)="chooseBranch(branch() === b.value ? '' : b.value)" [attr.aria-pressed]="branch() === b.value">
+        <span>{{ b.label }}</span>
+        <strong>{{ b.count }}</strong>
+        <small class="app-muted">{{ branch() === b.value ? 'Showing · tap for all' : 'Tap to show' }}</small>
+      </button>
+    }
   </div>
 
   <section class="app-card rpt__result">
@@ -98,6 +114,7 @@
 
       <ng-template pTemplate="header">
         <tr>
+          <th style="width: 8rem">Branch</th>
           <th>Student</th>
           <th style="width: 9rem">Phone</th>
           <th>Course</th>
@@ -110,6 +127,7 @@
 
       <ng-template pTemplate="body" let-row>
         <tr>
+          <td>{{ row.branch || '—' }}</td>
           <td>
             <strong>{{ row.studentName || '—' }}</strong>
             <small class="app-muted rpt__cell-sub">
@@ -164,8 +182,8 @@
 
       <ng-template pTemplate="emptymessage">
         <tr>
-          <td colspan="7" class="app-muted rpt__empty">
-            No students assigned to this teacher.
+          <td colspan="8" class="app-muted rpt__empty">
+            No students assigned to this teacher{{ branch() ? ' in this branch' : '' }}.
           </td>
         </tr>
       </ng-template>

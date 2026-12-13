@@ -169,11 +169,12 @@ export class ReportService {
     page = 1,
     pageSize = 25,
     activeOnly = true,
-    search?: string | null
+    search?: string | null,
+    branch?: string | null
   ): Observable<StudentsByTeacherReport> {
     return this.http
       .get<ApiResponse<StudentsByTeacherReport>>(`${this.base}/students-by-teacher`, {
-        params: this.params({ teacherId, page, pageSize, activeOnly, search })
+        params: this.params({ teacherId, page, pageSize, activeOnly, search, branch })
       })
       .pipe(map(r => r.data));
   }

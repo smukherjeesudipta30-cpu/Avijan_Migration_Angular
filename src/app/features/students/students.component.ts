@@ -40,7 +40,7 @@ import {
   openPendingDocumentWindow,
   writeDocumentWindow
 } from '../../core/printing/legacy-documents';
-import { saveCertificateFiles } from '../../core/printing/pdf-download';
+import { saveCertificateFiles, saveCertificateJpeg } from '../../core/printing/pdf-download';
 import { AuthService } from '../../core/services/auth.service';
 import { ReportService } from '../../core/services/report.service';
 import { StudentService } from '../../core/services/student.service';
@@ -805,6 +805,16 @@ export class StudentsComponent implements OnDestroy {
 
   readonly certificateLoading = signal<number | null>(null);
 
+  /** On a phone the certificate's JPEG waits for its own tap (browsers take one download per tap). */
+  readonly jpegReady = signal(false);
+
+  saveJpeg(): void {
+    saveCertificateJpeg().then(
+      () => this.jpegReady.set(false),
+      () => this.jpegReady.set(false));
+  }
+
+
   /**
    * The office's version of the student portal's Download Certificate button —
    * for a student standing at the counter, not signed in themselves. Only shown
@@ -833,7 +843,7 @@ export class StudentsComponent implements OnDestroy {
           });
         }
 
-        saveCertificateFiles(certificate).catch(() =>
+        saveCertificateFiles(certificate).then(r => this.jpegReady.set(r.jpegPending)).catch(() =>
           this.messages.add({
             severity: 'warn',
             summary: 'Certificate not saved',

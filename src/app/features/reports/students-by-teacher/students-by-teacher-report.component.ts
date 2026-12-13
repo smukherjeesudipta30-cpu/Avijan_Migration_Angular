@@ -54,6 +54,23 @@ export class StudentsByTeacherReportComponent {
   readonly activeOnly = signal(true);
   readonly search = signal('');
 
+  /** The branch shown: '' for every branch, '-' for students with no branch set. */
+  readonly branch = signal('');
+
+  /** Every branch the teacher has students in, with how many, for the picker and tiles. */
+  readonly branches = computed(() =>
+    Object.entries(this.report()?.branchCounts ?? {}).map(([name, count]) => ({
+      value: name, label: name === '-' ? 'No branch set' : name, count
+    })));
+
+  readonly branchTotal = computed(() => this.branches().reduce((t, b) => t + b.count, 0));
+
+  /** Shows one branch (or every branch) and runs the report again. */
+  chooseBranch(value: string): void {
+    this.branch.set(value);
+    if (this.report()) this.run();
+  }
+
   readonly page = signal(1);
   readonly pageSize = signal(25);
 
@@ -94,7 +111,8 @@ export class StudentsByTeacherReportComponent {
         this.page(),
         this.pageSize(),
         this.activeOnly(),
-        this.search().trim() || null
+        this.search().trim() || null,
+        this.branch() || null
       )
       .subscribe({
         next: report => {
@@ -126,19 +144,20 @@ export class StudentsByTeacherReportComponent {
         1,
         Math.max(report.studentCount, 1),
         this.activeOnly(),
-        this.search().trim() || null
+        this.search().trim() || null,
+        this.branch() || null
       )
       .subscribe(full => {
         downloadCsv(
           reportFileName(`students-of-teacher-${report.teacherId}`),
           [
-            'Registration id', 'Student name', "Guardian's name", 'Address', 'Phone', 'Email',
+            'Branch', 'Registration id', 'Student name', "Guardian's name", 'Address', 'Phone', 'Email',
             'Date of birth', 'Date of joining', 'Course', 'Course months', 'Monthly fees',
             'Teacher 1', 'Teacher 1 phone', 'Teacher 2', 'Teacher 2 phone',
             'Teacher 3', 'Teacher 3 phone', 'Status'
           ],
           full.rows.items.map(r => [
-            r.registrationId, r.studentName, r.guardianName, r.address, r.phone, r.email,
+            r.branch || '', r.registrationId, r.studentName, r.guardianName, r.address, r.phone, r.email,
             r.dateOfBirth, r.dateOfJoining, r.courseName, r.courseDuration, r.monthlyFees,
             r.teacher1Name, r.teacher1Phone, r.teacher2Name, r.teacher2Phone,
             r.teacher3Name, r.teacher3Phone,

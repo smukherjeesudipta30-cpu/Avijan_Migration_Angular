@@ -168,3 +168,13 @@
 .stm__org {
   margin-bottom: 1.25rem;
 }
+
+.cert-jpeg {
+  position: fixed; left: 50%; bottom: 1rem; transform: translateX(-50%); z-index: 1200;
+  display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; justify-content: center;
+  max-width: calc(100vw - 2rem); padding: 0.7rem 0.9rem; border-radius: 12px;
+  background: #1f2937; color: #fff; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.25); font-size: 0.9rem;
+}
+.cert-jpeg i { margin-right: 0.3rem; }
+.cert-jpeg__save { border: 0; border-radius: 8px; padding: 0.55rem 0.9rem; background: #22c55e; color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+.cert-jpeg__close { border: 0; background: transparent; color: #fff; font-size: 1.3rem; line-height: 1; cursor: pointer; }

@@ -330,3 +330,11 @@
     </p>
   </section>
 }
+
+@if (jpegReady()) {
+  <div class="cert-jpeg" role="status">
+    <span><i class="pi pi-check-circle" aria-hidden="true"></i> Certificate PDF saved.</span>
+    <button type="button" class="cert-jpeg__save" (click)="saveJpeg()"><i class="pi pi-image" aria-hidden="true"></i> Save JPEG (picture)</button>
+    <button type="button" class="cert-jpeg__close" (click)="jpegReady.set(false)" aria-label="Close">&times;</button>
+  </div>
+}

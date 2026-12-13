@@ -14,7 +14,7 @@ import {
   openPendingDocumentWindow,
   writeDocumentWindow
 } from '../../../core/printing/legacy-documents';
-import { saveCertificateFiles } from '../../../core/printing/pdf-download';
+import { saveCertificateFiles, saveCertificateJpeg } from '../../../core/printing/pdf-download';
 import { ReportService } from '../../../core/services/report.service';
 import { downloadCsv, reportFileName } from '../report-utils';
 import { FeaturesService } from '../../../core/services/features.service';
@@ -53,6 +53,16 @@ export class StudentStatementComponent implements OnDestroy {
   private readonly messages = inject(MessageService);
 
   readonly statement = signal<StudentStatement | null>(null);
+
+  /** On a phone the certificate's JPEG waits for its own tap (browsers take one download per tap). */
+  readonly jpegReady = signal(false);
+
+  saveJpeg(): void {
+    saveCertificateJpeg().then(
+      () => this.jpegReady.set(false),
+      () => this.jpegReady.set(false));
+  }
+
   readonly loading = signal(false);
   readonly photoUrl = signal<string | null>(null);
   readonly certificateLoading = signal(false);
@@ -199,7 +209,7 @@ export class StudentStatementComponent implements OnDestroy {
 
   /** The certificate, in the legacy layout. */
   private openCertificateWindow(c: StudentCertificate, win: Window | null): void {
-    saveCertificateFiles(c).catch(() =>
+    saveCertificateFiles(c).then(r => this.jpegReady.set(r.jpegPending)).catch(() =>
       this.messages.add({
         severity: 'warn',
         summary: 'Certificate not saved',

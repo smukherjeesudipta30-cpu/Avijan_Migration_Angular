@@ -1,7 +1,8 @@
-import { downloadBlob, downloadDataUrl } from './download-file';
+import { downloadBlob, downloadDataUrl, isPhoneBrowser } from './download-file';
+import { drawCertificateCanvas } from './certificate-canvas';
 import { AdmitCard } from '../models/exam.model';
 import { StudentCertificate } from '../models/report.model';
-import { admitCardHtml, certificateHtml } from './legacy-documents';
+import { admitCardHtml } from './legacy-documents';
 
 /**
  * Turns one of the legacy print documents (certificate, admit card) into a
@@ -166,13 +167,15 @@ export function isNativeApp(): boolean {
  * picture as a JPEG — both from one issue, since every download is a new
  * issue and a second one would come out marked DUPLICATE COPY.
  */
-export async function saveCertificateFiles(c: StudentCertificate): Promise<void> {
+export async function saveCertificateFiles(c: StudentCertificate): Promise<{ jpegPending: boolean }> {
   const copy = c.issueNo > 1 ? `copy${c.issueNo}` : null;
   const pdfName = pdfFileName('Certificate', c.registrationId, copy);
   const jpgName = pdfName.replace(/\.pdf$/, '.jpg');
 
   const { jsPDF } = await import('jspdf');
-  const canvas = await renderToCanvas(certificateHtml(c), 1122);
+  // Drawn directly (see certificate-canvas.ts), not photographed from the page:
+  // a phone laid the hidden page out its own way and some details did not come out.
+  const canvas = await drawCertificateCanvas(c, 2);
   const jpegData = canvas.toDataURL('image/jpeg', 0.92);
 
   const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
@@ -181,10 +184,29 @@ export async function saveCertificateFiles(c: StudentCertificate): Promise<void>
   const ratio = Math.min(pageW / canvas.width, pageH / canvas.height);
   pdf.addImage(jpegData, 'JPEG', (pageW - canvas.width * ratio) / 2, 0, canvas.width * ratio, canvas.height * ratio);
 
-  // One after the other: a phone browser follows one download address at a time.
   await downloadBlob(pdf.output('blob'), pdfName);
+
+  // A phone browser takes one download per tap: a second one started on its own
+  // (the JPEG, straight after the PDF) is dropped or blocked. So on a phone the
+  // JPEG waits for its own tap - saveCertificateJpeg - and is the same issue, so
+  // it is never marked as another copy.
+  if (isPhoneBrowser()) {
+    pendingJpeg = { data: jpegData, name: jpgName };
+    return { jpegPending: true };
+  }
   await new Promise(resolve => setTimeout(resolve, 1500));
   await downloadDataUrl(jpegData, jpgName);
+  return { jpegPending: false };
+}
+
+/** The certificate picture waiting for its own tap on a phone (see saveCertificateFiles). */
+let pendingJpeg: { data: string; name: string } | null = null;
+
+/** Saves the certificate's JPEG on a phone, from its own tap. False when there is none waiting. */
+export async function saveCertificateJpeg(): Promise<boolean> {
+  if (!pendingJpeg) return false;
+  await downloadDataUrl(pendingJpeg.data, pendingJpeg.name);
+  return true;
 }
 
 /** The admit card as a saved PDF - A4 portrait. */

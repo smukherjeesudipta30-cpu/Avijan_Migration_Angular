@@ -52,7 +52,7 @@ export async function downloadDataUrl(dataUrl: string, fileName: string): Promis
   await downloadBlob(blob, fileName);
 }
 
-function isPhoneBrowser(): boolean {
+export function isPhoneBrowser(): boolean {
   return typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod|SamsungBrowser|Mobile/i.test(navigator.userAgent);
 }
 
