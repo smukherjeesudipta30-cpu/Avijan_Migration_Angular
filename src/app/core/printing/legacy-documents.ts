@@ -266,12 +266,12 @@ export function admissionReceiptHtml(receipt: AdmissionReceipt): string {
       </tr>
       <tr>
         <td></td>
-        <td class="centre"><b>Rajpur. Opp. Of Bangla School, Kolkata - 700149</b></td>
+        <td class="centre"><b>${e(billAddress(receipt))}</b></td>
         <td></td>
       </tr>
       <tr>
         <td></td>
-        <td class="centre"><b>Mob.: 7688045949</b></td>
+        <td class="centre"><b>Mob.: ${e(billPhone(receipt))}</b></td>
         <td></td>
       </tr>
     </table>
@@ -295,6 +295,19 @@ export function admissionReceiptHtml(receipt: AdmissionReceipt): string {
   <a class="print-link" href="javascript:window.print()">Click to Print This Page</a>
   ${PRINT_WHEN_ARTWORK_READY}
 </body></html>`;
+}
+
+/** Rajpur's lines, printed on every bill before each branch had its own. */
+export const RAJPUR_BILL_ADDRESS = 'Rajpur. Opp. Of Bangla School, Kolkata - 700149';
+export const RAJPUR_BILL_PHONE = '7688045949';
+
+/** The student's own branch address on a bill: Champahati bills show only Champahati. */
+function billAddress(r: { branchAddress?: string | null }): string {
+  return r.branchAddress?.trim() || RAJPUR_BILL_ADDRESS;
+}
+
+function billPhone(r: { branchPhone?: string | null }): string {
+  return r.branchPhone?.trim() || RAJPUR_BILL_PHONE;
 }
 
 /* ------------------------------------------------------- money receipt */
@@ -351,12 +364,12 @@ export function moneyReceiptHtml(receipt: FeeReceipt): string {
       </tr>
       <tr>
         <td></td>
-        <td class="centre"><b>Rajpur. Opp. Of Bangla School, Kolkata - 700149</b></td>
+        <td class="centre"><b>${e(billAddress(receipt))}</b></td>
         <td></td>
       </tr>
       <tr>
         <td></td>
-        <td class="centre"><b>Mob.: 7688045949</b></td>
+        <td class="centre"><b>Mob.: ${e(billPhone(receipt))}</b></td>
         <td></td>
       </tr>
     </table>

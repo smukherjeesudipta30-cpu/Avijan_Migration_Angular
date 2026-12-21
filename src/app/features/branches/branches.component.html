@@ -120,6 +120,24 @@
     </div>
     </div>
 
+    <!-- ------------------------------------------------ address on bills -->
+    <div class="brn__geo">
+      <h3>Address on bills</h3>
+      <p class="app-muted brn__geo-help">
+        Printed under AVIJAN on this branch's admission and money receipts, their PDF,
+        WhatsApp and email. Leave empty to print the Rajpur address.
+      </p>
+    <div class="brn__field">
+      <label for="receiptAddress">Bill address</label>
+      <input pInputText id="receiptAddress" formControlName="receiptAddress"
+        placeholder="e.g. Rajpur. Opp. Of Bangla School, Kolkata - 700149" />
+    </div>
+    <div class="brn__field">
+      <label for="receiptPhone">Mobile on bills</label>
+      <input pInputText id="receiptPhone" formControlName="receiptPhone" placeholder="e.g. 7688045949" />
+    </div>
+    </div>
+
     <footer class="brn__form-actions">
       <p-button
         type="submit"

@@ -70,6 +70,9 @@ export interface BranchListItem {
   /** The UPI account this branch's fees are paid into; empty for the usual one. */
   upiId?: string | null;
   upiPayeeName?: string | null;
+  /** Address and mobile printed on this branch's bills; empty for Rajpur's. */
+  receiptAddress?: string | null;
+  receiptPhone?: string | null;
 }
 
 export interface BranchSaveRequest {
@@ -83,6 +86,9 @@ export interface BranchSaveRequest {
   geofenceMetres: number;
   upiId?: string | null;
   upiPayeeName?: string | null;
+  /** Address and mobile printed on this branch's bills; empty for Rajpur's. */
+  receiptAddress?: string | null;
+  receiptPhone?: string | null;
 }
 
 /* ============================================= payments made to a teacher */

@@ -19,6 +19,7 @@ import {
 import { openPendingDocumentWindow, writeDocumentWindow } from '../../../core/printing/legacy-documents';
 import { downloadSizedPdf, isNativeApp, pdfFileName } from '../../../core/printing/pdf-download';
 import { feeReceiptHtml } from '../../../core/printing/preschool-forms';
+import { GuardianCardSchool, downloadGuardianIdCards } from '../../../core/printing/preschool-id-card';
 import { emailReceiptToGuardian } from '../../../core/printing/preschool-receipt-mail';
 import { PhotoCaptureComponent } from '../../../shared/photo-capture/photo-capture.component';
 import { AuthService } from '../../../core/services/auth.service';
@@ -74,6 +75,8 @@ function addMonths(iso: string, n: number): string {
             @if (s.status !== 'Active') { · <strong>{{ s.status }}</strong>@if (s.endedOn) { from {{ s.endedOn | date: 'd MMM y' }} } }</p>
         </div>
         <div class="psd-status-actions">
+          <p-button label="Guardian ID card" icon="pi pi-id-card" [outlined]="true" [loading]="makingCard()"
+            (onClick)="downloadIdCard(s)" />
           @if (s.status === 'Active') {
             <label class="psd-status-on">Inactive from <input pInputText type="date" [(ngModel)]="inactiveOn" [min]="s.joinedOn" /></label>
             <p-button label="Mark inactive" icon="pi pi-pause-circle" severity="warn" [outlined]="true" [loading]="settingStatus()"
@@ -585,6 +588,25 @@ export class PreSchoolStudentComponent implements OnInit {
   readonly isHead = computed(() => this.auth.hasAnyRole(['PreSchoolHead']));
   readonly relations = ['Mother', 'Father', 'Grandmother', 'Grandfather', 'Aunt', 'Uncle', 'Sister', 'Brother', 'Guardian'];
 
+  /* ----------------------------------------------------- guardian ID card */
+
+  readonly makingCard = signal(false);
+  /** The school's address and numbers for the card, from the PreSchool settings. */
+  private school: GuardianCardSchool = {};
+
+  /** The guardian ID card (ATM-card size, front and back) as a PDF, with the photos as saved. */
+  downloadIdCard(s: PreSchoolStudentDetail): void {
+    if (!this.guardian1Photo()) {
+      this.warn('There is no Guardian 1 photo yet: the card will show an empty photo box. Add the photo and save for a complete card.');
+    }
+    this.makingCard.set(true);
+    downloadGuardianIdCards(s,
+      { child: this.childPhoto(), guardian1: this.guardian1Photo(), guardian2: this.guardian2Photo() },
+      this.school)
+      .catch(() => this.warn('The ID card could not be made. Try again.'))
+      .finally(() => this.makingCard.set(false));
+  }
+
   /** The ID-card photos as on screen, and as last saved, so only changed ones are sent. */
   readonly childPhoto = signal<string | null>(null);
   readonly guardian1Photo = signal<string | null>(null);
@@ -822,6 +844,7 @@ export class PreSchoolStudentComponent implements OnInit {
     this.preschool.overview().subscribe(o => {
       this.classes.set(o.classes);
       this.referralPercent.set(o.settings.referralPercent ?? 5);
+      this.school = { address: o.settings.address, phone: o.settings.phone, officePhone: o.settings.officePhone };
       this.tryAutoFill();
     });
     this.students.referrers().subscribe(r => this.referrers.set(r));

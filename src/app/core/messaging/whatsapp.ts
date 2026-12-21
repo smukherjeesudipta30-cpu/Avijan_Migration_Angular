@@ -99,6 +99,19 @@ const FOOTER =
   'This is a computer generated bill. No signature is required.\n' +
   '53, Aghore Sarani, Rajpur, Kol-149 | Mob.: 7688045949';
 
+const RAJPUR_ADDRESS = 'Rajpur. Opp. Of Bangla School, Kolkata - 700149';
+
+/**
+ * The foot of a receipt message: the student's own branch address, so a
+ * Champahati student is not sent Rajpur's. Rajpur keeps its footer as it was.
+ */
+function footerFor(r: { branchAddress?: string | null; branchPhone?: string | null }): string {
+  const address = r.branchAddress?.trim();
+  if (!address || address === RAJPUR_ADDRESS) return FOOTER;
+  return 'This is a computer generated bill. No signature is required.\n' +
+    `${address} | Mob.: ${r.branchPhone?.trim() || '7688045949'}`;
+}
+
 /** Indian grouping, no symbol — as the printed receipts do it. */
 function rupees(value?: number | null): string {
   return (value ?? 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -163,7 +176,7 @@ export function admissionReceiptMessage(r: AdmissionReceipt): string {
 
   lines.push(
     '',
-    FOOTER
+    footerFor(r)
   );
 
   return lines.join('\n');
@@ -202,7 +215,7 @@ export function feeReceiptMessage(r: FeeReceipt): string {
 
   addPdfLink(lines, r.pdfUrl);
 
-  lines.push('', FOOTER);
+  lines.push('', footerFor(r));
 
   return lines.join('\n');
 }

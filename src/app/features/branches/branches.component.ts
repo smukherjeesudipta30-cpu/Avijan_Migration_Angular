@@ -74,7 +74,11 @@ export class BranchesComponent {
     /* The UPI account this branch's students pay their fees into from Pay My
        Fees. Empty: the institute's usual account. */
     upiId: ['', [Validators.maxLength(100), Validators.pattern(/^([A-Za-z0-9._-]{2,256}@[A-Za-z]{2,64})?$/)]],
-    upiPayeeName: ['', [Validators.maxLength(100)]]
+    upiPayeeName: ['', [Validators.maxLength(100)]],
+
+    /* Printed under AVIJAN on this branch's bills. Empty: Rajpur's address. */
+    receiptAddress: ['', [Validators.maxLength(200)]],
+    receiptPhone: ['', [Validators.maxLength(50)]]
   });
 
   /** Live preview of what a registration id will look like for this branch. */
@@ -130,7 +134,9 @@ export class BranchesComponent {
       longitude: v.longitude ?? null,
       geofenceMetres: v.geofenceMetres ?? 150,
       upiId: v.upiId.trim() || null,
-      upiPayeeName: v.upiPayeeName.trim() || null
+      upiPayeeName: v.upiPayeeName.trim() || null,
+      receiptAddress: v.receiptAddress.trim() || null,
+      receiptPhone: v.receiptPhone.trim() || null
     };
 
     const id = this.editingId();
@@ -176,7 +182,9 @@ export class BranchesComponent {
       longitude: branch.longitude ?? null,
       geofenceMetres: branch.geofenceMetres ?? 150,
       upiId: branch.upiId ?? '',
-      upiPayeeName: branch.upiPayeeName ?? ''
+      upiPayeeName: branch.upiPayeeName ?? '',
+      receiptAddress: branch.receiptAddress ?? '',
+      receiptPhone: branch.receiptPhone ?? ''
     });
 
     // A code already present in issued registration ids cannot change without
@@ -195,7 +203,8 @@ export class BranchesComponent {
     this.form.reset({
       name: '', code: '', isActive: true,
       latitude: null, longitude: null, geofenceMetres: 150,
-      upiId: '', upiPayeeName: ''
+      upiId: '', upiPayeeName: '',
+      receiptAddress: '', receiptPhone: ''
     });
     this.editingId.set(null);
     this.codeLocked.set(false);

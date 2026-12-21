@@ -75,6 +75,27 @@ export async function downloadSizedPdf(
   await downloadBlob(pdf.output('blob'), fileName);
 }
 
+/**
+ * Pictures already drawn on canvases (an ID card's front and back) as one PDF,
+ * each page exactly the given size in millimetres, filled edge to edge. No
+ * html2canvas, so it works the same on a phone.
+ */
+export async function downloadCanvasPdf(
+  canvases: HTMLCanvasElement[],
+  fileName: string,
+  sizeMm: [number, number]
+): Promise<void> {
+  const { jsPDF } = await import('jspdf');
+  const [w, h] = sizeMm;
+  const orientation = w > h ? 'landscape' : 'portrait';
+  const pdf = new jsPDF({ orientation, unit: 'mm', format: [w, h] });
+  canvases.forEach((c, i) => {
+    if (i > 0) pdf.addPage([w, h], orientation);
+    pdf.addImage(c.toDataURL('image/jpeg', 0.95), 'JPEG', 0, 0, w, h);
+  });
+  await downloadBlob(pdf.output('blob'), fileName);
+}
+
 async function renderToCanvas(html: string, width: number, scale = 2): Promise<HTMLCanvasElement> {
   const { default: html2canvas } = await import('html2canvas');
   const options = { width };

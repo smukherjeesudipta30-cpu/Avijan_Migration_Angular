@@ -110,6 +110,9 @@ export interface FeeReceipt {
   nextDueDate?: string;
   /** Absolute URL of the PDF, sent as a link in the WhatsApp message. */
   pdfUrl?: string;
+  /** The student's branch address and mobile, printed under AVIJAN (Rajpur's when the branch has none). */
+  branchAddress?: string | null;
+  branchPhone?: string | null;
 }
 
 /* ======================================= online payment from the portal */
