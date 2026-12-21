@@ -5,9 +5,10 @@ import { downloadCanvasPdf, pdfFileName } from './pdf-download';
  * The Avijan PreSchool guardian ID card: portrait, the size of an ATM card
  * (54 × 85.6 mm, ISO CR80), front and back.
  *
- * Front: the guardian's photo, name, relation and mobile, and whose guardian
- * they are. Back: the child's details, for the teacher handing the child over.
- * A child with a second guardian gets a second card in the same PDF.
+ * Always two pages: the front and the back of one card. Front: the guardian's
+ * photo, name, relation and mobile (both guardians side by side when there is
+ * a second), and whose guardian they are. Back: the child's details, for the
+ * teacher handing the child over.
  *
  * Drawn straight onto a canvas (as the certificate is) rather than rendered from
  * HTML, so it comes out the same on a phone as on a computer.
@@ -49,7 +50,7 @@ interface Guardian {
   photo: string | null;
 }
 
-/** Makes and saves the PDF: front and back for each guardian on the record. */
+/** Makes and saves the PDF: one card, front and back. */
 export async function downloadGuardianIdCards(
   s: PreSchoolStudentDetail,
   photos: GuardianCardPhotos,
@@ -72,18 +73,15 @@ export async function downloadGuardianIdCards(
 
   const header = await optionalImage(HEADER);
   const child = await optionalImage(photos.child);
-  const pages: HTMLCanvasElement[] = [];
-  for (const g of guardians) {
-    pages.push(drawFront(s, g, await optionalImage(g.photo), header, school));
-    pages.push(drawBack(s, child, header, school));
-  }
+  const faces = await Promise.all(guardians.map(g => optionalImage(g.photo)));
+  const pages = [drawFront(s, guardians, faces, header, school), drawBack(s, child, header, school)];
   await downloadCanvasPdf(pages, pdfFileName('GuardianIDCard', s.admissionCode, s.childName), [W_MM, H_MM]);
 }
 
 /* ---------------------------------------------------------------- front */
 
 function drawFront(
-  s: PreSchoolStudentDetail, g: Guardian, photo: HTMLImageElement | null,
+  s: PreSchoolStudentDetail, guardians: Guardian[], photos: (HTMLImageElement | null)[],
   header: HTMLImageElement | null, school: GuardianCardSchool
 ): HTMLCanvasElement {
   const { canvas, ctx } = newCard();
@@ -96,13 +94,23 @@ function drawFront(
   drawWordmark(ctx, header, 40, 30, W - 80, 120);
   text(ctx, 'GUARDIAN ID CARD', W / 2, 212, { size: 34, weight: 'bold', color: '#ffffff', spacing: 3 });
 
-  // Photo.
-  framedPhoto(ctx, photo, (W - 290) / 2, 272, 290, 350, 'Guardian photo');
-
-  // Who they are.
-  fitText(ctx, g.name.toUpperCase(), W / 2, 686, W - 60, 40, 'bold', INK);
-  pill(ctx, g.relation.toUpperCase(), W / 2, 724);
-  if (g.phone) text(ctx, `Mobile: ${g.phone}`, W / 2, 800, { size: 28, weight: 'bold', color: INK });
+  if (guardians.length === 1) {
+    // One guardian: a large photo.
+    const g = guardians[0];
+    framedPhoto(ctx, photos[0], (W - 290) / 2, 272, 290, 350, 'Guardian photo');
+    fitText(ctx, g.name.toUpperCase(), W / 2, 686, W - 60, 40, 'bold', INK);
+    pill(ctx, g.relation.toUpperCase(), W / 2, 724);
+    if (g.phone) text(ctx, `Mobile: ${g.phone}`, W / 2, 800, { size: 28, weight: 'bold', color: INK });
+  } else {
+    // Two guardians side by side, each with photo, name, relation and mobile.
+    guardians.slice(0, 2).forEach((g, i) => {
+      const cx = i === 0 ? W / 4 + 6 : (W * 3) / 4 - 6;
+      framedPhoto(ctx, photos[i], cx - 125, 280, 250, 300, 'Photo');
+      fitText(ctx, g.name.toUpperCase(), cx, 640, W / 2 - 30, 28, 'bold', INK);
+      pill(ctx, g.relation.toUpperCase(), cx, 660);
+      if (g.phone) fitText(ctx, g.phone, cx, 744, W / 2 - 30, 25, 'bold', INK);
+    });
+  }
 
   // Whose guardian.
   ctx.fillStyle = '#e5e7eb';
