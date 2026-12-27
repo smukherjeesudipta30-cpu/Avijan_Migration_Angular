@@ -1,5 +1,5 @@
 import { PreSchoolStudentDetail } from '../models/preschool-student.model';
-import { downloadCanvasPdf, pdfFileName } from './pdf-download';
+import { downloadCanvasPdf, downloadCardSheetsPdf, pdfFileName } from './pdf-download';
 
 /**
  * The Avijan PreSchool guardian ID card: portrait, the size of an ATM card
@@ -190,6 +190,134 @@ function drawBack(
 
   footer(ctx, school.address?.trim() || 'Champahati, South 24 Parganas');
   return canvas;
+}
+
+/* --------------------------------------------------------- student card */
+
+/** CR80, the bank-card size, held upright like the guardian card. */
+const STUDENT_SIZE: [number, number] = [53.98, 85.6];
+/** One PDF's worth: four A4 sheets of nine, small enough for a phone to save (10 MB). */
+export const MAX_STUDENT_CARDS = 36;
+
+/** One child's ID card as a two-page PDF at card size: front, then back. */
+export async function downloadStudentIdCard(
+  s: PreSchoolStudentDetail, childPhoto: string | null, school: GuardianCardSchool
+): Promise<void> {
+  const header = await optionalImage(HEADER);
+  const photo = await optionalImage(childPhoto);
+  await downloadCanvasPdf([drawStudentFront(s, photo, header, school), drawStudentBack(s, header, school)],
+    pdfFileName('StudentIDCard', s.admissionCode, s.childName), STUDENT_SIZE);
+}
+
+/** Many children's ID cards on A4, nine to a sheet with cut marks, backs behind fronts. */
+export async function downloadStudentIdSheets(
+  children: { student: PreSchoolStudentDetail; photo: string | null }[], school: GuardianCardSchool
+): Promise<void> {
+  const header = await optionalImage(HEADER);
+  const cards: { front: string; back: string }[] = [];
+  // One at a time, kept as JPEG: a phone cannot hold ninety open canvases.
+  for (const c of children) {
+    const photo = await optionalImage(c.photo);
+    cards.push({
+      front: toJpeg(drawStudentFront(c.student, photo, header, school)),
+      back: toJpeg(drawStudentBack(c.student, header, school))
+    });
+  }
+  const only = children.length === 1 ? children[0].student : null;
+  await downloadCardSheetsPdf(cards,
+    only ? pdfFileName('StudentIDCard_A4', only.admissionCode, only.childName) : pdfFileName('StudentIDCards_A4', children.length),
+    STUDENT_SIZE);
+}
+
+function toJpeg(canvas: HTMLCanvasElement): string {
+  const url = canvas.toDataURL('image/jpeg', 0.92);
+  canvas.width = canvas.height = 0;
+  return url;
+}
+
+function drawStudentFront(
+  s: PreSchoolStudentDetail, photo: HTMLImageElement | null,
+  header: HTMLImageElement | null, school: GuardianCardSchool
+): HTMLCanvasElement {
+  const { canvas, ctx } = newCard();
+  band(ctx, 0, 0, W, 250);
+  roundRect(ctx, 24, 22, W - 48, 136, 22);
+  ctx.fillStyle = '#ffffff';
+  ctx.fill();
+  drawWordmark(ctx, header, 40, 30, W - 80, 120);
+  text(ctx, 'STUDENT ID CARD', W / 2, 212, { size: 34, weight: 'bold', color: '#ffffff', spacing: 3 });
+
+  framedPhoto(ctx, photo, (W - 290) / 2, 272, 290, 350, 'Student photo');
+  fitText(ctx, s.childName.toUpperCase(), W / 2, 686, W - 60, 40, 'bold', INK);
+  pill(ctx, [s.className, s.section].filter(Boolean).join(' - ').toUpperCase(), W / 2, 706);
+
+  detailRows(ctx, [
+    ['Admission No', s.admissionCode],
+    ['Date of Birth', longDate(s.dateOfBirth)],
+    ['Blood Group', s.bloodGroup],
+    ['Emergency', s.emergencyPhone || s.phone]
+  ], 794);
+
+  footer(ctx, contactLine(school));
+  return canvas;
+}
+
+function drawStudentBack(
+  s: PreSchoolStudentDetail, header: HTMLImageElement | null, school: GuardianCardSchool
+): HTMLCanvasElement {
+  const { canvas, ctx } = newCard();
+  band(ctx, 0, 0, W, 112);
+  text(ctx, 'PARENT & CONTACT', W / 2, 62, { size: 36, weight: 'bold', color: '#ffffff', spacing: 3 });
+  text(ctx, 'Avijan PreSchool', W / 2, 96, { size: 21, color: '#ffffff' });
+
+  if (header) {
+    ctx.save();
+    ctx.globalAlpha = 0.07;
+    drawWordmark(ctx, header, 40, 490, W - 80, 130);
+    ctx.restore();
+  }
+
+  detailRows(ctx, [
+    ['Student', s.childName],
+    ['Father', s.fatherName],
+    ['Mother', s.motherName],
+    ['Guardian', [s.parentName, s.guardianRelation ? `(${s.guardianRelation})` : ''].filter(Boolean).join(' ')],
+    ['Mobile', s.phone],
+    ['Address', s.address]
+  ], 172);
+
+  ctx.fillStyle = '#f5f3ff';
+  roundRect(ctx, 36, 635, W - 72, 210, 18);
+  ctx.fill();
+  text(ctx, 'If found, please return to', W / 2, 675, { size: 22, weight: 'bold', color: PURPLE });
+  ctx.font = `21px ${FONT}`;
+  wrap(ctx, `Avijan PreSchool, ${school.address?.trim() || 'Champahati, South 24 Parganas'}`, W - 120).slice(0, 5)
+    .forEach((l, i) => text(ctx, l, W / 2, 709 + i * 28, { size: 21, color: INK }));
+
+  ctx.fillStyle = INK;
+  ctx.fillRect(W - 250, 912, 210, 2);
+  text(ctx, 'Principal', W - 145, 940, { size: 19, color: INK });
+
+  footer(ctx, contactLine(school));
+  return canvas;
+}
+
+/** Label and value lines; a name gets two lines and an address four before it is cut. */
+function detailRows(ctx: CanvasRenderingContext2D, rows: [string, string | null | undefined][], y: number): void {
+  for (const [label, value] of rows) {
+    ctx.textAlign = 'left';
+    ctx.fillStyle = MUTED;
+    ctx.font = `bold 20px ${FONT}`;
+    ctx.fillText(label, 36, y);
+    ctx.fillStyle = INK;
+    ctx.font = `bold 22px ${FONT}`;
+    const lines = wrap(ctx, value?.trim() || '—', W - 256).slice(0, label === 'Address' ? 4 : 2);
+    lines.forEach((l, i) => ctx.fillText(l, 226, y + i * 28));
+    y += (lines.length - 1) * 28;
+    ctx.fillStyle = '#eef0f3';
+    ctx.fillRect(36, y + 12, W - 72, 1.5);
+    y += 44;
+  }
 }
 
 /* -------------------------------------------------------------- helpers */

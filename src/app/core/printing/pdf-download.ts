@@ -96,6 +96,60 @@ export async function downloadCanvasPdf(
   await downloadBlob(pdf.output('blob'), fileName);
 }
 
+/** How many portrait ATM-size cards fit on one A4 sheet: 3 across, 3 down. */
+export const CARDS_PER_A4 = 9;
+
+/**
+ * Two-sided ID cards laid out on A4 for printing and cutting. Each sheet of up
+ * to nine fronts is followed by its backs, mirrored left to right, so printing
+ * both sides (flip on the long edge) puts every back behind its own front.
+ * Cards are placed at their real size, with cut marks in the white space
+ * around them, never on them. Pictures are JPEG data URLs.
+ */
+export async function downloadCardSheetsPdf(
+  cards: { front: string; back: string }[],
+  fileName: string,
+  sizeMm: [number, number]
+): Promise<void> {
+  const { jsPDF } = await import('jspdf');
+  const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  const [w, h] = sizeMm;
+  const gap = 6;
+  const left = (210 - (3 * w + 2 * gap)) / 2;
+  const top = (297 - (3 * h + 2 * gap)) / 2;
+
+  for (let start = 0; start < cards.length; start += CARDS_PER_A4) {
+    const group = cards.slice(start, start + CARDS_PER_A4);
+    for (const side of ['front', 'back'] as const) {
+      if (start > 0 || side === 'back') pdf.addPage('a4', 'portrait');
+      group.forEach((card, i) => {
+        const col = side === 'front' ? i % 3 : 2 - (i % 3);
+        const x = left + col * (w + gap);
+        const y = top + Math.floor(i / 3) * (h + gap);
+        pdf.addImage(card[side], 'JPEG', x, y, w, h);
+        cutMarks(x, y);
+      });
+      pdf.setFontSize(7);
+      pdf.setTextColor(120);
+      pdf.text(`${side === 'front' ? 'FRONT' : 'BACK'} · Print on A4 at 100% (Actual size), both sides, flip on long edge`, 105, 292, { align: 'center' });
+    }
+  }
+
+  /** Two short lines at each corner, 1 mm clear of the card. */
+  function cutMarks(x: number, y: number): void {
+    pdf.setDrawColor(90);
+    pdf.setLineWidth(0.15);
+    for (const [cx, dx] of [[x, -1], [x + w, 1]]) {
+      for (const [cy, dy] of [[y, -1], [y + h, 1]]) {
+        pdf.line(cx + dx, cy, cx + dx * 2.8, cy);
+        pdf.line(cx, cy + dy, cx, cy + dy * 2.8);
+      }
+    }
+  }
+
+  await downloadBlob(pdf.output('blob'), fileName);
+}
+
 async function renderToCanvas(html: string, width: number, scale = 2): Promise<HTMLCanvasElement> {
   const { default: html2canvas } = await import('html2canvas');
   const options = { width };

@@ -19,7 +19,7 @@ import {
 import { openPendingDocumentWindow, writeDocumentWindow } from '../../../core/printing/legacy-documents';
 import { downloadSizedPdf, isNativeApp, pdfFileName } from '../../../core/printing/pdf-download';
 import { feeReceiptHtml } from '../../../core/printing/preschool-forms';
-import { GuardianCardSchool, downloadGuardianIdCards } from '../../../core/printing/preschool-id-card';
+import { GuardianCardSchool, downloadGuardianIdCards, downloadStudentIdCard, downloadStudentIdSheets } from '../../../core/printing/preschool-id-card';
 import { emailReceiptToGuardian } from '../../../core/printing/preschool-receipt-mail';
 import { PhotoCaptureComponent } from '../../../shared/photo-capture/photo-capture.component';
 import { AuthService } from '../../../core/services/auth.service';
@@ -77,6 +77,10 @@ function addMonths(iso: string, n: number): string {
         <div class="psd-status-actions">
           <p-button label="Guardian ID card" icon="pi pi-id-card" [outlined]="true" [loading]="makingCard()"
             (onClick)="downloadIdCard(s)" />
+          <p-button label="Student ID card" icon="pi pi-id-card" [outlined]="true" [loading]="makingStudentCard()"
+            (onClick)="downloadStudentCard(s, false)" />
+          <p-button label="Student ID on A4" icon="pi pi-print" [outlined]="true" [loading]="makingStudentCard()"
+            (onClick)="downloadStudentCard(s, true)" />
           @if (s.status === 'Active') {
             <label class="psd-status-on">Inactive from <input pInputText type="date" [(ngModel)]="inactiveOn" [min]="s.joinedOn" /></label>
             <p-button label="Mark inactive" icon="pi pi-pause-circle" severity="warn" [outlined]="true" [loading]="settingStatus()"
@@ -605,6 +609,21 @@ export class PreSchoolStudentComponent implements OnInit {
       this.school)
       .catch(() => this.warn('The ID card could not be made. Try again.'))
       .finally(() => this.makingCard.set(false));
+  }
+
+  readonly makingStudentCard = signal(false);
+
+  /** The child's own ID card: two card-size pages, or on A4 with cut marks for an ordinary printer. */
+  downloadStudentCard(s: PreSchoolStudentDetail, onA4: boolean): void {
+    if (!this.childPhoto()) {
+      this.warn('There is no child photo yet: the card will show an empty photo box. Add the photo and save for a complete card.');
+    }
+    this.makingStudentCard.set(true);
+    (onA4
+      ? downloadStudentIdSheets([{ student: s, photo: this.childPhoto() }], this.school)
+      : downloadStudentIdCard(s, this.childPhoto(), this.school))
+      .catch(() => this.warn('The ID card could not be made. Try again.'))
+      .finally(() => this.makingStudentCard.set(false));
   }
 
   /** The ID-card photos as on screen, and as last saved, so only changed ones are sent. */

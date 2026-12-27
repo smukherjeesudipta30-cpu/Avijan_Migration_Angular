@@ -2,12 +2,15 @@ import { DatePipe } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
+import { MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
+import { firstValueFrom } from 'rxjs';
 
 import { formatMoney } from '../../../core/format/money';
 import { PreSchoolClass } from '../../../core/models/preschool.model';
-import { PreSchoolStudentListItem } from '../../../core/models/preschool-student.model';
+import { PreSchoolStudentDetail, PreSchoolStudentListItem } from '../../../core/models/preschool-student.model';
+import { GuardianCardSchool, MAX_STUDENT_CARDS, downloadStudentIdSheets } from '../../../core/printing/preschool-id-card';
 import { PreSchoolService } from '../../../core/services/preschool.service';
 import { PreSchoolStudentService } from '../../../core/services/preschool-student.service';
 
@@ -46,10 +49,22 @@ import { PreSchoolStudentService } from '../../../core/services/preschool-studen
       <span><strong>{{ money(totalDue()) }}</strong> due in all</span>
     </div>
 
+    <div class="pss-cards">
+      <p-button [label]="cardLabel()" icon="pi pi-id-card" [outlined]="true" [loading]="making()"
+        [disabled]="picked().size === 0" (onClick)="printCards()" />
+      @if (picked().size > 0) {
+        <button type="button" class="pss-clear" [disabled]="making()" (click)="picked.set(emptyPick)">Clear</button>
+      } @else {
+        <small class="app-muted">Tick the children to print their ID cards, nine to an A4 sheet.</small>
+      }
+    </div>
+
     <div class="app-card pss-wrap">
       <table class="pss-table">
         <thead>
           <tr>
+            <th class="pss-tick"><label><input type="checkbox" aria-label="Tick every child listed"
+              [checked]="allPicked()" [disabled]="making()" (change)="pickAll()" /></label></th>
             <th>Adm. No.</th><th>Child</th><th>Class</th><th>Sec.</th><th>Parent</th><th>Phone</th><th>Joined</th>
             <th class="r">Monthly</th><th class="r">Due</th><th></th>
           </tr>
@@ -57,6 +72,8 @@ import { PreSchoolStudentService } from '../../../core/services/preschool-studen
         <tbody>
           @for (s of list(); track s.id) {
             <tr (click)="open(s.id)" [class.pss-off]="s.status !== 'Active'">
+              <td class="pss-tick" (click)="$event.stopPropagation()"><label><input type="checkbox"
+                [attr.aria-label]="'ID card for ' + s.childName" [checked]="picked().has(s.id)" [disabled]="making()" (change)="pick(s.id)" /></label></td>
               <td class="pss-code">{{ s.admissionCode }}</td>
               <td><a [routerLink]="['/preschool/students', s.id]" (click)="$event.stopPropagation()"><strong>{{ s.childName }}</strong></a>
                 @if (s.status !== 'Active') { <small class="pss-status">{{ s.status }}</small> }</td>
@@ -90,6 +107,11 @@ import { PreSchoolStudentService } from '../../../core/services/preschool-studen
     .pss-filters select { padding: 0.5rem 0.6rem; border: 1px solid var(--app-border); border-radius: 6px; background: #fff; font: inherit; }
     .pss-stats { display: flex; gap: 1.2rem; flex-wrap: wrap; margin: 0 0 0.6rem; font-size: 0.88rem; color: var(--app-text-muted); }
     .pss-stats strong { color: var(--app-text, #1f2430); }
+    .pss-cards { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; margin: 0 0 0.6rem; }
+    .pss-clear { border: 0; background: none; padding: 0.5rem; color: #6d28d9; font: inherit; font-weight: 600; cursor: pointer; }
+    .pss-table .pss-tick { width: 2.75rem; padding: 0; }
+    .pss-tick label { display: grid; place-items: center; min-width: 2.75rem; min-height: 2.75rem; cursor: pointer; }
+    .pss-tick input { width: 1.15rem; height: 1.15rem; accent-color: #6d28d9; }
     /* The table keeps every column; on a narrow screen it scrolls sideways instead of hiding them. */
     .pss-wrap { padding: 0; overflow-x: auto; -webkit-overflow-scrolling: touch; }
     .pss-table { width: 100%; min-width: 920px; border-collapse: collapse; font-size: 0.88rem; }
@@ -124,6 +146,62 @@ export class PreSchoolStudentsComponent implements OnInit {
   readonly loaded = signal(false);
   readonly money = formatMoney;
   private readonly router = inject(Router);
+  private readonly messages = inject(MessageService);
+
+  /* ----------------------------------------------------- student ID cards */
+
+  readonly emptyPick: ReadonlySet<number> = new Set<number>();
+  readonly picked = signal<ReadonlySet<number>>(this.emptyPick);
+  readonly making = signal(false);
+  readonly made = signal(0);
+  readonly allPicked = computed(() => this.list().length > 0 && this.list().every(s => this.picked().has(s.id)));
+  readonly cardLabel = computed(() => this.making()
+    ? `Preparing ${this.made()} of ${this.picked().size}`
+    : this.picked().size ? `Print ID cards on A4 (${this.picked().size})` : 'Print ID cards on A4');
+  private school: GuardianCardSchool = {};
+
+  pick(id: number): void {
+    const next = new Set(this.picked());
+    if (!next.delete(id)) next.add(id);
+    this.picked.set(next);
+  }
+
+  pickAll(): void {
+    this.picked.set(this.allPicked() ? this.emptyPick : new Set(this.list().map(s => s.id)));
+  }
+
+  /** The ticked children's cards, in the list's order, as one A4 PDF. */
+  async printCards(): Promise<void> {
+    const chosen = this.list().filter(s => this.picked().has(s.id));
+    if (chosen.length > MAX_STUDENT_CARDS) {
+      this.warn(`Tick up to ${MAX_STUDENT_CARDS} children at a time (four A4 sheets). ${chosen.length} are ticked.`);
+      return;
+    }
+    this.making.set(true);
+    this.made.set(0);
+    try {
+      const cards: { student: PreSchoolStudentDetail; photo: string | null }[] = [];
+      for (const s of chosen) {
+        const [student, photos] = await Promise.all([
+          firstValueFrom(this.students.get(s.id)), firstValueFrom(this.students.photos(s.id))]);
+        cards.push({ student, photo: photos.child });
+        this.made.set(cards.length);
+      }
+      const missing = cards.filter(c => !c.photo).map(c => c.student.childName);
+      if (missing.length) {
+        this.warn(`No photo yet for ${missing.slice(0, 5).join(', ')}${missing.length > 5 ? ` and ${missing.length - 5} more` : ''}: the photo box is left empty.`);
+      }
+      await downloadStudentIdSheets(cards, this.school);
+    } catch {
+      this.warn('The ID cards could not be made. Try again.');
+    } finally {
+      this.making.set(false);
+    }
+  }
+
+  private warn(detail: string): void {
+    this.messages.add({ severity: 'warn', summary: 'ID cards', detail, life: 7000 });
+  }
 
   readonly owing = computed(() => this.list().filter(s => s.amountDue > 0).length);
   readonly totalDue = computed(() => this.list().reduce((t, s) => t + s.amountDue, 0));
@@ -146,12 +224,16 @@ export class PreSchoolStudentsComponent implements OnInit {
   status = 'Active';
 
   ngOnInit(): void {
-    this.preschool.overview().subscribe(o => this.classes.set(o.classes));
+    this.preschool.overview().subscribe(o => {
+      this.classes.set(o.classes);
+      this.school = { address: o.settings.address, phone: o.settings.phone, officePhone: o.settings.officePhone };
+    });
     this.load();
   }
 
   load(): void {
     this.loaded.set(false);
+    this.picked.set(this.emptyPick);   // only children on screen can be ticked
     this.students.list({ search: this.search.trim(), classId: this.classId, status: this.status })
       .subscribe(items => { this.list.set(items); this.loaded.set(true); });
   }
