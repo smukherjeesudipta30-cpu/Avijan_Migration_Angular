@@ -28,6 +28,8 @@ const PAD = 6;
 const FONT_SIZE = 16;
 const HAND = `'Lucida Handwriting', 'Segoe Script', 'Dancing Script', cursive`;
 
+const ADDRESS_FONT = `'Trebuchet MS', Arial, Helvetica, sans-serif`;
+
 const ARTWORK = '/images/SAVE_20191128_212413.jpeg';
 
 function loadImage(src: string): Promise<HTMLImageElement> {
@@ -99,6 +101,19 @@ export async function drawCertificateCanvas(c: StudentCertificate, scale = 2): P
   ctx.fillStyle = '#fff';
   ctx.fillRect(0, 0, W, H);
   ctx.drawImage(artwork, 0, 0, W, H);
+
+  /* ---- another branch's address, over the Rajpur one in the artwork ---- */
+  const address = c.branchAddress?.trim();
+  if (address) {
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(320, 187, 476, 22);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#231f20';
+    ctx.font = `${fitFont(ctx, address, 760, ADDRESS_FONT, 15)}px ${ADDRESS_FONT}`;
+    ctx.fillText(address, 557, 198);
+    ctx.textAlign = 'left';
+  }
 
   /* ---- the details, label then value, one row each ---- */
   const rows: { label: string; value: string; gradeSuffix?: boolean }[] = [

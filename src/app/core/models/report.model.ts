@@ -434,6 +434,8 @@ export interface StudentCertificate {
   signatoryTitle?: string | null;
   signatureDataUrl?: string | null;
   stampDataUrl?: string | null;
+  /** The student's branch address; absent for Rajpur, whose address is in the artwork. */
+  branchAddress?: string | null;
 }
 
 /* ============================================================ pay slip */

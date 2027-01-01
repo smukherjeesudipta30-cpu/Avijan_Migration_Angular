@@ -513,6 +513,32 @@ export function certificateHtml(c: StudentCertificate): string {
     opacity: 0.9;
   }
 
+  /* Another branch's address, over the Rajpur one in the artwork. */
+  .branch-address {
+    position: absolute;
+    left: 157px;
+    top: 187px;
+    width: 800px;
+    height: 22px;
+    text-align: center;
+    font: 15px/22px 'Trebuchet MS', Arial, Helvetica, sans-serif;
+    color: #231f20;
+    white-space: nowrap;
+  }
+  .branch-address::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    left: 163px;
+    top: 0;
+    width: 476px;
+    height: 22px;
+    background: #fff;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .branch-address { z-index: 1; }
+
   /* The QR code alone; scanning it shows the number, issue date and details. */
   .verify {
     position: absolute;
@@ -549,6 +575,8 @@ export function certificateHtml(c: StudentCertificate): string {
         ? `<span>Original issued ${shortDate(c.originalIssuedOn)}</span>`
         : ''}
     </div>` : ''}
+
+    ${c.branchAddress?.trim() ? `<div class="branch-address" style="font-size:${Math.min(15, 1450 / c.branchAddress.trim().length).toFixed(1)}px">${e(c.branchAddress.trim())}</div>` : ''}
 
     ${c.signatureDataUrl ? `<div class="sig-box"><img src="${c.signatureDataUrl}" alt="Signature"></div>` : ''}
     ${c.stampDataUrl ? `<img class="stamp-img" src="${c.stampDataUrl}" alt="">` : ''}
